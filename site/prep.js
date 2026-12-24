@@ -136,21 +136,21 @@ async function buildFacts(items,onStep){
     const u=items[i].u, nm=u.n, d=u.dossier||{}; let m=ms[i];
     const src=((d.src||[])[0]||[])[1];
     (d.flags||[]).filter(f=>f.s==='r'||f.s==='a').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:f.s==='r'?'red':'amber',
-      title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:src,by:'your research'}));
+      title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.u||src,by:'your research'}));
     /* the good is held to the same standard as the bad: research with a source, or a number past the same cut-off */
     (d.flags||[]).filter(f=>f.s==='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:'good',
-      title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:src,by:'your research'}));
+      title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.u||src,by:'your research'}));
     if(u.amcDossier&&!houseGood[u.amc]&&!(d.flags||[]).some(f=>f.s==='g')){
       const f=(u.amcDossier.flags||[]).find(f=>f.s==='g'&&(RUN_BY_A_MANAGER.test(u.cat)||/governance|ownership|stability|backing/i.test(f.w)));
       if(f){houseGood[u.amc]=1; add({fund:nm,u:u,house:u.amc,kind:'good',
-        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:((u.amcDossier.src||[])[0]||[])[1],by:'your research'})}
+        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.u||((u.amcDossier.src||[])[0]||[])[1],by:'your research'})}
     }
     /* a house flag is raised once, on the first fund it applies to. A manager leaving
        says nothing about an index, gold or debt fund, so those do not trigger it. */
     if(u.amcDossier&&!houseSaid[u.amc]&&!(d.flags||[]).some(f=>f.s==='r')){
       const f=(u.amcDossier.flags||[]).find(f=>f.s==='r'&&(!/key person/i.test(f.w)||RUN_BY_A_MANAGER.test(u.cat)));
       if(f){houseSaid[u.amc]=1; add({fund:nm,u:u,house:u.amc,kind:'red',
-        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:((u.amcDossier.src||[])[0]||[])[1],by:'your research'})}
+        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.u||((u.amcDossier.src||[])[0]||[])[1],by:'your research'})}
     }
     if(!m){add({fund:nm,u:u,kind:'gap',title:'No usable NAV history',text:nm+': its NAV history is too short or could not be loaded, so no return figure can be quoted for it.',by:'computed'});continue}
     const sd=staleDays(m);
