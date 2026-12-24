@@ -151,7 +151,7 @@ async function buildFacts(items,onStep){
       const own=(d.flags||[]), run=RUN_BY_A_MANAGER.test(u.cat), hf=(u.amcDossier.flags||[]).filter(f=>(run||!/key person|style|process|continuity|depth|capacity|leadership/i.test(f.w))&&!own.some(o=>o.w===f.w&&o.s!=='g'));
       const hsrc=((u.amcDossier.src||[])[0]||[])[1], put=(f,kind,extra)=>add(Object.assign({w:f.w,rest:rest(f),fund:nm,u:u,house:u.amc,kind:kind,
         title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?hsrc:'',by:standing(f)},extra));
-      const reds=hf.filter(f=>f.s==='r'), ambers=hf.filter(f=>f.s==='a'&&f.c), good=own.some(f=>f.s==='g')?null:hf.find(f=>f.s==='g');
+      const reds=hf.filter(f=>f.s==='r'), ambers=hf.filter(f=>f.s==='a'&&f.c), good=own.some(f=>f.s==='g')?null:hf.find(f=>f.s==='g'&&f.c);
       if(reds.length||ambers.length||good){houseSaid[u.amc]=1;
         const bad=reds.slice(0,1).map(f=>put(f,'red')).concat(ambers.slice(0,reds.length?1:2).map(f=>put(f,'amber')));
         if(good){const p=bad.find(x=>x.w===good.w)||bad.find(x=>/governance|ownership|key person|leadership/i.test(x.w)); put(good,'good',p?{pair:p.id}:{})}
@@ -224,7 +224,7 @@ function goodSide(F,first){
 function bothSides(a,F){
   const c=a.cites.map(id=>F.find(f=>f.id===id)), n=c[0]&&c[0].fund; if(!n||c.some(f=>GOOD[f.kind]!==undefined||f.fund!==n)) return a;
   /* a question about conduct or people is never answered with returns, and a question about numbers is answered with numbers */
-  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(F.filter(f=>about?f.kind==='good':f.kind!=='good'),n); if(!g||(g.house&&!c[0].house)||c.some(f=>f.kind==='break')) return a;
+  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(F.filter(f=>about?f.kind==='good'&&c.some(x=>x.w===f.w):f.kind!=='good'),n); if(!g||(g.house&&!c[0].house)||c.some(f=>f.kind==='break')) return a;
   const t=c[0].house?(g.brief||g.text):(g.brief||g.text).replace(n+': ','').replace(/^ranked/,'it is ranked'); return {q:a.q,a:a.a+' On the other side: '+t,cites:a.cites.concat(g.id)};
 }
 const MUST=f=>f.kind==='break'||f.kind==='red';
@@ -335,7 +335,7 @@ function holdHTML(it,i){
 }
 /* the question already names the fund */
 const bare=x=>{const t=x.a.replace(/^([^:]{3,90}): /,(m,n)=>x.q.indexOf(n.replace(/ \(the fund house\)$/,''))>=0?'':m); return t.charAt(0).toUpperCase()+t.slice(1)};
-const sayHTML=x=>'<li><div class="say">'+esc(x.say).replace(/^([^:]{3,90}): /,'<b>$1</b><br>')+'</div>'+citeHTML(x.cites)+'</li>';
+const sayHTML=x=>'<li><div class="say">'+esc(x.say).replace(/^([^:]{3,90}): (.)/,(m,n,c)=>'<b>'+n+'</b><br>'+c.toUpperCase())+'</div>'+citeHTML(x.cites)+'</li>';
 function renderPrep(){
   const el=document.getElementById('detail'), P=PREP, b=P.ai||P.brief, done=b&&(P.state==='done'||P.state==='writing'), keep=el.dataset.v==='prep'?el.scrollTop:0; el.dataset.v='prep';
   let h='<div class="wrap doc sheet"><h1>'+(done?'The call sheet':'Who are you calling next?')+'</h1>'+boxHTML(!P.items.length);

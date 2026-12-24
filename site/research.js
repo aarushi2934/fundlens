@@ -1590,7 +1590,7 @@ const AMCS={
     "s": "r",
     "w": "Governance",
     "t": "CBI chargesheet names the chief executive",
-    "b": "Dated 15 October 2026, it names Sundeep Sikka and a former head of fixed income as accused over Yes Bank bonds bought between 2016 and 2019, and has not been tested in court. The AMC has separately paid ₹96.76 crore to settle SEBI’s case, and that order is still awaited. Neither is a finding of guilt.",
+    "b": "Dated 15 October 2026, it names Sundeep Sikka and a former head of fixed income as accused over Yes Bank bonds bought between 2016 and 2019, and has not been tested in court. In SEBI’s separate case, the AMC has paid ₹96.76 crore to settle and the order is still awaited. Neither is a finding of guilt.",
     "e": "BW Businessworld, December 2026",
     "u": "https://www.businessworld.in/article/nippon-amc-case-sebi-settles-cbi-prosecutes-638751",
     "c": "2026-12-25"
