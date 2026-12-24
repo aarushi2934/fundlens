@@ -15,9 +15,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node --test
+      - name: Bring back saved price histories
+        id: nav
+        uses: actions/cache/restore@v4
+        with: { path: site/data/nav, key: 'nav-${{ github.run_id }}', restore-keys: nav- }
       - name: Refresh the data
-        if: github.event_name != 'push' || hashFiles('site/data/funds.json') == ''
+        if: github.event_name != 'push' || steps.nav.outputs.cache-matched-key == ''
+        id: refresh
         run: node scripts/nightly.mjs
+      - name: Keep the price histories for next time
+        if: steps.refresh.outcome == 'success'
+        uses: actions/cache/save@v4
+        with: { path: site/data/nav, key: 'nav-${{ github.run_id }}' }
       - name: Save the data
         run: |
           git config user.name 'fundlens-nightly'

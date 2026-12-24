@@ -1,7 +1,9 @@
 /* Runs on GitHub Actions. Uses the same functions as the page, read straight
    out of site/index.html, so the two can never disagree. No packages needed.
-   Every night:  data/funds.json (fund list) and data/watch.json (what changed)
-   Weekly:       data/ranks.json (three-year category ranks) */
+   Writes data/funds.json (fund list), data/nav/<code>.json (price histories),
+   data/watch.json (what changed) and data/ranks.json (three-year category ranks).
+   Each night one seventh of the histories is downloaded again in full. The rest get
+   the day's price from AMFI's own daily file, so the free feed is not hammered. */
 import fs from 'node:fs';
 const root=new URL('../site/',import.meta.url), data=new URL('data/',root);
 const API=process.env.MFAPI||'https://api.mfapi.in', DAY=864e5;
@@ -40,6 +42,33 @@ export function eventsFor(u,m,prev,E){
   if(m.years>1&&yr.length&&last.v<Math.min(...yr.map(p=>p.v))) add('low','is at its lowest NAV in a year.');
   return out;
 }
+/* ---- price histories, packed small ---- */
+const dayNo=s=>{const [d,m,y]=s.split('-'); return Date.UTC(+y,/^\d+$/.test(m)?m-1:'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m)/3,+d)/DAY};
+export function pack(rows){
+  const s=[]; for(let i=rows.length-1;i>=0;i--){const v=+rows[i].nav; if(v>0) s.push([dayNo(rows[i].date),v])}
+  return s.length<2?null:{t0:s[0][0],d:s.slice(1).map((x,i)=>x[0]-s[i][0]),v:s.map(x=>x[1])};
+}
+export const lastDay=p=>p.d.reduce((a,b)=>a+b,p.t0);
+export function rowsOf(p){let d=p.t0; return p.v.map((v,i)=>{if(i) d+=p.d[i-1]; return {date:new Date(d*DAY).toISOString().slice(0,10).split('-').reverse().join('-'),nav:v}}).reverse()}
+export function append(p,day,v){const gap=day-lastDay(p); if(gap<=0||!(v>0)) return false; p.d.push(gap); p.v.push(v); return true}
+/* AMFI's daily file: code;isin;isin;name;nav;date */
+export function parseAmfi(t){const m=new Map(); for(const l of t.split('\n')){const c=l.trim().split(';'); if(c.length>=6&&/^\d+$/.test(c[0])&&+c.at(-2)>0) m.set(+c[0],[dayNo(c.at(-1)),+c.at(-2)])} return m}
+async function histories(U){
+  fs.mkdirSync(new URL('nav/',data),{recursive:true});
+  const out=new Map(), turn=Math.floor(Date.now()/DAY)%7; let amfi=new Map(), bad=0;
+  try{const r=await fetch(process.env.AMFI||'https://portal.amfiindia.com/spages/NAVAll.txt',{signal:AbortSignal.timeout(60000)}); if(r.ok) amfi=parseAmfi(await r.text())}catch(e){console.warn('AMFI daily file:',e.message)}
+  console.log('AMFI prices',amfi.size);
+  await pool(U,async u=>{
+    const f='nav/'+u.code+'.json'; let p=read(f), today=amfi.get(+u.code);
+    const dead=p&&!today&&amfi.size>0&&Date.now()/DAY-lastDay(p)>90;      /* wound up: nothing new will come */
+    if(!p||(!dead&&(u.code%7===turn||!today))){
+      try{const n=pack((await get('/mf/'+u.code,3)).data||[]); if(n&&(!p||lastDay(n)>=lastDay(p))){p=n; save(f,p)}}catch{bad++}
+    }
+    if(p){if(today&&append(p,today[0],today[1])) save(f,p); out.set(u.code,p)}
+  },6);
+  if(bad) console.warn('histories not refreshed',bad);
+  return out;
+}
 async function main(){
   fs.mkdirSync(data,{recursive:true});
   const E=engine(); let list=read('funds.json');
@@ -47,30 +76,26 @@ async function main(){
   catch(e){if(!list) throw e; console.warn('Kept the previous fund list:',e.message)}
   const U=E.build(list.rows.map(x=>({schemeCode:x[0],schemeName:x[1]}))); console.log('universe',U.length);
 
+  const nav=await histories(U); console.log('histories',nav.size,'of',U.length);
+  if(nav.size<U.length*.5&&process.env.ALLOW_PARTIAL!=='1') throw new Error('Too few price histories. Not publishing.');
+
   const watch=read('watch.json')||{last:{},days:[]}, mine=U.filter(u=>u.dossier?.flags), day={ran:new Date().toISOString(),total:mine.length,checked:0,events:[]};
   if(!Object.keys(watch.last).length) day.first=true;
-  await pool(mine,async u=>{
-    try{
-      const m=E.computeMetrics((await get('/mf/'+u.code)).data); if(!m) return;
-      const p=watch.last[u.code]; day.checked++; day.events.push(...eventsFor(u,m,p,E));
-      watch.last[u.code]={t:m.latest.t,v:m.latest.v,mdd:m.mdd,stale:(Date.now()-m.latest.t)/DAY>60};
-    }catch(e){console.warn(u.n,e.message)}
-  },4);
+  for(const u of mine){
+    const p=nav.get(u.code), m=p&&E.computeMetrics(rowsOf(p)); if(!m) continue;
+    const was=watch.last[u.code]; day.checked++; day.events.push(...eventsFor(u,m,was,E));
+    watch.last[u.code]={t:m.latest.t,v:m.latest.v,mdd:m.mdd,stale:(Date.now()-m.latest.t)/DAY>60};
+  }
   const w={deepest:0,stale:1,move:2,low:3}; day.events.sort((a,b)=>w[a.kind]-w[b.kind]);
-  if(day.checked){watch.days=[day,...watch.days].slice(0,30); save('watch.json',watch)} else console.warn('No fund could be checked; kept the last result');
+  if(day.checked){watch.days=[day,...watch.days].slice(0,30); save('watch.json',watch)}
   console.log('checked',day.checked,'events',day.events.length);
 
-  const old=read('ranks.json'), due=!old||(Date.now()-Date.parse(old.made))/DAY>=6.5||process.env.RANKS==='1';
-  if(due&&process.env.RANKS!=='0'){
-    const skip=/Other|ETF|Index|Target|Overnight|Commodity|Fund of Funds|Retirement|Children|Historic|International/;
-    const todo=U.filter(u=>!skip.test(u.cat)), by={}; let bad=0;
-    await pool(todo,async u=>{
-      try{const m=E.computeMetrics((await get('/mf/'+u.code,2)).data);
-        if(m&&m.r3!==null&&(Date.now()-m.latest.t)/DAY<=45&&E.seriesIntegrity(u,m).ok)(by[u.cat]??=[]).push([u.code,m.r3])}catch{bad++}
-    },5);
-    const funds={}; for(const c in by){const r=by[c].sort((a,b)=>b[1]-a[1]); if(r.length>=5) r.forEach(([code],i)=>funds[code]=[i+1,r.length])}
-    if(bad<=todo.length*.05) save('ranks.json',{made:new Date().toISOString(),funds}); else console.warn('Too many gaps ('+bad+'), kept the old ranks');
-    console.log('ranked',Object.keys(funds).length,'missed',bad);
+  const skip=/Other|ETF|Index|Target|Overnight|Commodity|Fund of Funds|Retirement|Children|Historic|International/, by={}, funds={};
+  for(const u of U){
+    const p=nav.get(u.code); if(!p||skip.test(u.cat)||Date.now()/DAY-lastDay(p)>45) continue;
+    const m=E.computeMetrics(rowsOf(p)); if(m&&m.r3!==null&&E.seriesIntegrity(u,m).ok)(by[u.cat]??=[]).push([u.code,m.r3]);
   }
+  for(const c in by){const r=by[c].sort((a,b)=>b[1]-a[1]); if(r.length>=5) r.forEach(([code],i)=>funds[code]=[i+1,r.length])}
+  save('ranks.json',{made:new Date().toISOString(),funds}); console.log('ranked',Object.keys(funds).length);
 }
 if(process.argv[1]&&import.meta.url===new URL('file://'+process.argv[1]).href) await main();

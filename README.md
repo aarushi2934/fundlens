@@ -10,6 +10,7 @@ A research desk for Indian mutual funds. It checks whether a fund's record can b
 - **A red flag cannot be left out.** If the AI skips one, the page puts it back.
 - **It works without the AI.** The same brief is written from fixed rules, so a spent quota never blocks a call.
 - **Pasted holdings stay in the browser.** Only facts about the funds are sent, never the text or amounts.
+- **Prices are saved on the site, not fetched live.** Up to a day old, but the page still opens on an office network that blocks the data feed.
 - **It asks instead of guessing.** "Some axis fund" gets a list to choose from.
 - **Talking points, never buy or sell advice.**
 
@@ -18,7 +19,7 @@ A research desk for Indian mutual funds. It checks whether a fund's record can b
 | Folder | What it does |
 |---|---|
 | `site/` | The page, served by GitHub Pages |
-| `scripts/nightly.mjs` | Runs each night on GitHub Actions: refreshes the fund list, rechecks the researched funds, logs what changed. Category ranks weekly |
+| `scripts/nightly.mjs` | Runs each night on GitHub Actions: saves the fund list and prices, rechecks the researched funds, logs what changed, ranks each category |
 | `worker/` | The AI writer, on Cloudflare Workers AI |
 | `test/` | `node --test` |
 

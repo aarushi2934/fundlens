@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import {engine,trim,eventsFor} from '../scripts/nightly.mjs'; import w,{parse,textOf} from '../worker/index.js';
+import {engine,trim,eventsFor,pack,rowsOf,append,lastDay,parseAmfi} from '../scripts/nightly.mjs'; import w,{parse,textOf} from '../worker/index.js';
 const E=engine(), DAY=864e5;
 const rows=(n,fn,end=Date.now())=>Array.from({length:n},(_,i)=>{const d=new Date(end-i*DAY);return {date:[String(d.getUTCDate()).padStart(2,'0'),String(d.getUTCMonth()+1).padStart(2,'0'),d.getUTCFullYear()].join('-'),nav:String(fn(n-1-i))}});
 test('Quantum funds are not filed under Quant',()=>{
@@ -22,4 +22,12 @@ test('the worker reads each reply shape and refuses strangers',async()=>{
   const env={ORIGINS:'https://a.io',AI:{run:async()=>({response:ok})}}, rq=(o,b)=>new Request('https://w/brief',{method:'POST',headers:{origin:o},body:JSON.stringify(b)});
   assert.equal((await w.fetch(rq('https://evil.io',{}),env)).status,403); assert.equal((await w.fetch(rq('https://a.io',{facts:[]}),env)).status,400);
   assert.equal((await w.fetch(rq('https://a.io',{facts:[{id:'F1',kind:'red',text:'x'}]}),env)).status,200);
+});
+test('packed prices unpack to the same history, and take a new day once',()=>{
+  const r=rows(50,i=>10+i/7), p=pack(r); assert.deepEqual(rowsOf(p).map(x=>[x.date,+x.nav]),r.map(x=>[x.date,+x.nav]));
+  const d=lastDay(p)+1; assert.ok(append(p,d,20)); assert.ok(!append(p,d,21)); assert.equal(rowsOf(p)[0].nav,20);
+});
+test('the AMFI daily file is read',()=>{
+  const m=parseAmfi('Scheme Code;ISIN;ISIN;Name;Net Asset Value;Date\r\n\r\nAxis Mutual Fund\r\n120503;INF1;-;Axis X - Direct;101.25;23-Dec-2026\r\n5;a;b;c;N.A.;23-Dec-2026\r\n');
+  assert.equal(m.size,1); assert.deepEqual(m.get(120503),[Date.UTC(2026,11,23)/DAY,101.25]);
 });

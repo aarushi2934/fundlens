@@ -1288,8 +1288,19 @@ function computeMetrics(rows){
 /* ============================================================
    FETCHING
    ============================================================ */
+/* saved form: first day number, gaps between days, prices. Oldest first. */
+function unpackNav(p){
+  let d=p.t0; const out=p.v.map((v,i)=>{if(i) d+=p.d[i-1]; const x=new Date(d*DAY);
+    return {date:String(x.getUTCDate()).padStart(2,'0')+'-'+String(x.getUTCMonth()+1).padStart(2,'0')+'-'+x.getUTCFullYear(),nav:v}});
+  return {data:out.reverse()};
+}
 async function loadNav(code){
   if(navCache[code]) return navCache[code];
+  /* prices saved beside this page each night; the live feed is only a fallback */
+  if(LIST_DATE) try{
+    const s=await fetch('data/nav/'+code+'.json');
+    if(s.ok){navCache[code]=unpackNav(await s.json()); return navCache[code]}
+  }catch(e){}
   const r=await fetch(API+'/mf/'+code);
   if(!r.ok) throw new Error('HTTP '+r.status);
   const j=await r.json(); navCache[code]=j; return j;
@@ -3155,8 +3166,8 @@ function renderData(){
    '<li><b>What you paste into Call prep stays in your browser.</b> Fund names are matched and every number is computed '+
    'on your device. Pressing &ldquo;Write it for me&rdquo; sends facts about the matched funds, and the names of those '+
    'funds, to an AI model. Your pasted text, rupee amounts and shares are never sent, and nothing is saved.</li>'+
-   '<li><b>The other outbound requests</b> are for the saved scheme list, and to <code>api.mfapi.in</code> for the NAV '+
-   'history of funds you open.</li>'+
+   '<li><b>Prices come from this site</b>, saved from public AMFI data every night. Only if a saved copy is missing does '+
+   'the page ask <code>api.mfapi.in</code> for that one fund.</li>'+
    '<li><b>Nothing is stored between sessions.</b> NAV histories are cached in memory while the tab is open and discarded '+
    'when you close it. Reopening the file re-downloads whatever it needs, which is what keeps it current.</li></ul>';
 
