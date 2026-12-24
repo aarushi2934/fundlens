@@ -40,6 +40,9 @@ export function eventsFor(u,m,prev,E){
   if(m.mdd<prev.mdd-0.05) add('deepest','has set a new worst fall on record, '+Math.abs(m.mdd).toFixed(1)+'% below its high.');
   const yr=s.filter(p=>p.t>=last.t-365*DAY&&p.t<=prev.t);
   if(m.years>1&&yr.length&&last.v<Math.min(...yr.map(p=>p.v))) add('low','is at its lowest NAV in a year.');
+  /* the good news, on the same terms: a real fall, now fully made back */
+  if(m.years>1&&yr.length){const top=yr.reduce((a,p)=>p.v>a.v?p:a), low=Math.min(...yr.filter(p=>p.t>=top.t).map(p=>p.v)), fell=(1-low/top.v)*100;
+    if(last.v>top.v&&fell>=(debt?1:5)) add('recovered','is back above its earlier high, after falling '+fell.toFixed(1)+'% below it.')}
   return out;
 }
 /* ---- price histories, packed small ---- */

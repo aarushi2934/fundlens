@@ -112,6 +112,7 @@ h2.sec:first-child{margin-top:0}
 .pts li.r:before{background:var(--st-critical)}
 .pts li.a:before{background:var(--st-serious)}
 .pts li.g:before{background:var(--st-good)}
+.pts li.n:before{background:var(--peer-other)}
 .pts .t{font-weight:640;font-size:15px;display:block;margin-bottom:3px}
 .pts .b{font-family:var(--serif);font-size:15.5px;line-height:1.6;color:var(--ink2)}
 .pts .e{font-size:12px;font-family:var(--mono);color:var(--faint);margin-top:5px}
@@ -227,6 +228,11 @@ table.t td.nm{font-weight:560;color:var(--ink)}
   .lede{font-size:17.5px}
   .prose{font-size:16px}
 }
+table.both{table-layout:fixed;min-width:520px;font-family:var(--sans)}
+table.both th,table.both td{text-align:left;vertical-align:top;line-height:1.45}
+table.both tr[data-h],table.both tr[data-i]{cursor:pointer}
+table.both tr:hover td{background:var(--accent-soft)}
+@media(max-width:820px){table.both{min-width:0;font-size:12.5px} table.both th,table.both td{padding:8px 5px;overflow-wrap:anywhere;hyphens:auto}}
 </style>
 <link rel="stylesheet" href="prep.css">
 </head>
@@ -243,7 +249,7 @@ table.t td.nm{font-weight:560;color:var(--ink)}
     <button class="tbtn" id="datapg">Data</button>
   </header>
   <div class="searchwrap">
-    <input id="q" placeholder="Search a fund, a house, or a problem — try “manager change”" autocomplete="off" spellcheck="false">
+    <input id="q" placeholder="Search a fund, a house or a topic. Try “consistent” or “manager change”" autocomplete="off" spellcheck="false">
     <div class="chips" id="chips"></div>
   </div>
   <div class="main">
@@ -1059,8 +1065,8 @@ const navCache={}, metCache={}, peerCache={};
 
 /* longest-first so "Aditya Birla Sun Life" wins over "Aditya" */
 const AMC_MATCH=[
- ['Aditya Birla Sun Life','aditya birla'],['ICICI Prudential','icici'],['Nippon India','nippon'],
- ['Franklin Templeton','franklin'],['Parag Parikh','parag parikh'],['Motilal Oswal','motilal'],
+ ['Aditya Birla SL','aditya birla'],['ICICI Prudential','icici'],['Nippon India','nippon'],
+ ['Franklin Templeton','franklin'],['PPFAS','parag parikh'],['Motilal Oswal','motilal'],
  ['Canara Robeco','canara'],['Baroda BNP Paribas','baroda'],['Mahindra Manulife','mahindra'],
  ['Mirae Asset','mirae'],['Bank of India','bank of india'],['Bajaj Finserv','bajaj'],
  ['360 ONE','360 one'],['JM Financial','jm '],['PGIM','pgim'],['HSBC','hsbc'],['DSP','dsp'],
@@ -1766,15 +1772,15 @@ function computedPoints(u,m){
     b:'Not enough history to judge across a full cycle. Whatever it shows covers one market regime.',e:'NAV history length'});
   /* baseline points, so every fund has real substance here rather than an empty section */
   if(!o.some(x=>/fall|fallen/i.test(x.t)))
-    o.push({s:m.mdd<-25?'a':'g',t:'Worst fall on record: '+Math.abs(m.mdd).toFixed(0)+'%',
+    o.push({s:m.mdd<-25?'a':'n',t:'Worst fall on record: '+Math.abs(m.mdd).toFixed(0)+'%',
       b:'Over '+m.years.toFixed(1)+' years of daily NAV'+(m.recoveryDays?', recovered in '+yrs(m.recoveryDays)+' years.':', not yet recovered.'),
       e:'Computed from full NAV history'});
   if(m.roll3&&!o.some(x=>/three-year/i.test(x.t)))
-    o.push({s:m.roll3.neg>5?'a':'g',t:(m.roll3.neg<1?'Every':Math.round(100-m.roll3.neg)+'% of')+' three-year holding period'+(m.roll3.neg<1?' has':'s')+' made money',
+    o.push({s:m.roll3.neg>5?'a':m.roll3.n>40?'g':'n',t:(m.roll3.neg<1?'Every':Math.round(100-m.roll3.neg)+'% of')+' three-year holding period'+(m.roll3.neg<1?' has':'s')+' made money',
       b:'Across '+m.roll3.n+' rolling windows the median outcome was '+m.roll3.med.toFixed(1)+'% a year, the worst '+m.roll3.min.toFixed(1)+'%.',
       e:'Rolling 3yr, monthly steps'});
   if(m.years>=3&&m.years<=15&&!o.some(x=>/record/i.test(x.t)))
-    o.push({s:'g',t:m.years.toFixed(0)+' years of daily NAV history',
+    o.push({s:'n',t:m.years.toFixed(0)+' years of daily NAV history',
       b:'Enough to measure across more than one market phase, though not a full multi-decade cycle.',e:''});
   return o;
 }
@@ -1842,12 +1848,18 @@ function numbersRead(u,m,pc){
    STATE + LIST
    ============================================================ */
 let activeChip='All', selected=null, compareSet=[], view='home', chartMode='g';
+const HASGOOD=u=>(u.dossier&&u.dossier.flags||[]).concat(u.amcDossier&&u.amcDossier.flags||[]).some(x=>x.s==='g');
 function sevOf(u){
   const fl=(u.dossier&&u.dossier.flags||[]).concat(u.amcDossier&&u.amcDossier.flags||[]);
   if(!fl.length) return null;
   if(fl.some(x=>x.s==='r')) return 'r';
   if(fl.some(x=>x.s==='a')) return 'a';
   return 'g';
+}
+/* both sides counted, for the funds with written research */
+function tally(u){
+  const f=u.dossier&&u.dossier.flags; if(!f) return '';
+  const g=f.filter(x=>x.s==='g').length; return ' · '+[g&&g+' in favour',f.length-g&&(f.length-g)+' to weigh up'].filter(Boolean).join(', ');
 }
 function hay(u){
   if(u._h) return u._h;
@@ -1858,7 +1870,7 @@ function hay(u){
     a?[a.one,a.body,(a.flags||[]).map(x=>x.t+' '+x.w+' '+x.b).join(' ')].join(' '):''].join(' '));
   return u._h;
 }
-const CHIPS=['All','Researched','Red flags','Flexi Cap','Large Cap','Large & Mid Cap','Mid Cap','Small Cap',
+const CHIPS=['All','Researched','Strengths','Red flags','Flexi Cap','Large Cap','Large & Mid Cap','Mid Cap','Small Cap',
  'Multi Cap','Focused','Value','Dividend Yield','ELSS','Aggressive Hybrid','Balanced Advantage','Multi Asset',
  'Equity Savings','Conservative Hybrid','Arbitrage','Liquid','Overnight','Money Market','Ultra Short',
  'Low Duration','Short Duration','Corporate Bond','Banking & PSU','Gilt','Credit Risk','Dynamic Bond',
@@ -1870,6 +1882,7 @@ function filtered(){
   const toks=q.split(' ').filter(Boolean);
   const res=UNIVERSE.filter(u=>{
     if(activeChip==='Researched'){if(!u.dossier||!u.dossier.flags) return false}
+    else if(activeChip==='Strengths'){if(!HASGOOD(u)) return false}
     else if(activeChip==='Red flags'){if(sevOf(u)!=='r') return false}
     else if(activeChip==='Sectoral'){if(u.cat.indexOf('Sectoral')<0) return false}
     else if(activeChip==='Thematic'){if(u.cat.indexOf('Thematic')<0) return false}
@@ -1891,7 +1904,7 @@ function filtered(){
 function renderChips(){
   const present={}; UNIVERSE.forEach(u=>present[u.cat]=1);
   document.getElementById('chips').innerHTML=CHIPS.filter(c=>
-    c==='All'||c==='Researched'||c==='Red flags'||c==='Sectoral'||c==='Thematic'||present[c]
+    c==='All'||c==='Researched'||c==='Strengths'||c==='Red flags'||c==='Sectoral'||c==='Thematic'||present[c]
   ).map(c=>'<button class="chip'+(c===activeChip?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('');
 }
 function renderList(){
@@ -1903,9 +1916,9 @@ function renderList(){
   h+='<div class="count">'+rows.length.toLocaleString('en-IN')+
     (ONLINE?' fund':' built-in fund')+(rows.length===1?'':'s')+
     (rows.length>400?' · showing 400':'')+'</div>';
-  h+=show.map((u,i)=>'<div class="row'+(selected===u?' sel':'')+(sevOf(u)==='r'?' r':'')+'" data-i="'+i+'">'+
+  h+=show.map((u,i)=>'<div class="row'+(selected===u?' sel':'')+'" data-i="'+i+'">'+
       '<div class="nm">'+esc(u.n)+'</div>'+
-      '<div class="mt">'+esc(u.amc)+' · '+esc(u.cat)+(u.dossier&&u.dossier.flags?' · researched':'')+'</div></div>').join('');
+      '<div class="mt">'+esc(u.amc)+' · '+esc(u.cat)+tally(u)+'</div></div>').join('');
   el.innerHTML=h;
   el.querySelectorAll('.row').forEach(r=>r.onclick=()=>{
     const u=show[+r.dataset.i];
@@ -1971,16 +1984,16 @@ function renderDetail(){
 function paintPoints(u,m){
   const box=document.getElementById('points'); if(!box) return;
   const all=allPoints(u,m);
-  if(!all.length){
-    box.innerHTML='<div class="load">reading the record…</div>';
-    return;
-  }
-  const order={r:0,a:1,g:2};
-  all.sort((x,y)=>order[x.s]-order[y.s]);
-  const top=all.slice(0,4), rest=all.slice(4);
-  box.innerHTML='<ul class="pts">'+top.map(ptHTML).join('')+'</ul>'+
-    (rest.length?det(rest.length+' more point'+(rest.length===1?'':'s'),
-      '<ul class="pts">'+rest.map(ptHTML).join('')+'</ul>'):'');
+  if(!all.length){box.innerHTML='<div class="load">reading the record…</div>'; return}
+  const order={r:0,a:1}, bad=all.filter(x=>x.s==='r'||x.s==='a').sort((x,y)=>order[x.s]-order[y.s]);
+  const good=all.filter(x=>x.s==='g'), rest=all.filter(x=>x.s==='n');
+  /* both sides get the same room, and an empty side says so */
+  const side=(t,c,l,none)=>'<div class="subh '+c+'">'+t+'</div>'+(l.length?'<ul class="pts">'+l.slice(0,3).map(ptHTML).join('')+'</ul>'+
+      (l.length>3?det((l.length-3)+' more','<ul class="pts">'+l.slice(3).map(ptHTML).join('')+'</ul>'):'')
+    :m?'<div class="note" style="margin-bottom:14px">'+none+'</div>':'<div class="load">reading the record…</div>');
+  box.innerHTML=side('In its favour','pos',good,'Nothing stood out in its favour in what was checked.')+
+    side('To weigh up','neg',bad,'Nothing stood out against it in what was checked.')+
+    (rest.length?'<div class="subh">For context</div><ul class="pts">'+rest.map(ptHTML).join('')+'</ul>':'');
 }
 
 async function hydrate(u){
@@ -2338,7 +2351,7 @@ document.getElementById('chips').addEventListener('click',e=>{
   const b=e.target.closest('.chip'); if(!b) return;
   activeChip=b.dataset.c; selected=null;
   /* a real category opens its own page; the meta-filters just filter the list */
-  const meta=['All','Researched','Red flags','Sectoral','Thematic'];
+  const meta=['All','Researched','Strengths','Red flags','Sectoral','Thematic'];
   if(meta.indexOf(activeChip)<0){CATVIEW=activeChip; view='category'}
   else {CATVIEW=null; if(view==='fund'||view==='category') view='home'}
   ['prep','cmp','houses','framework','datapg'].forEach(x=>document.getElementById(x).classList.remove('on'));
@@ -2933,7 +2946,7 @@ function renderCategory(){
      funds.slice(0,120).map((u,i)=>'<tr class="catrow" data-i="'+i+'"><td class="nm">'+esc(u.n)+'</td><td>'+esc(u.amc)+
        '</td><td>'+(u.dossier&&u.dossier.flags?'<span class="pill">fund</span>':'')+
        (u.amcDossier?'<span class="pill">house</span>':'')+
-       (sevOf(u)==='r'?'<span class="pill r">red flag</span>':'')+'</td></tr>').join('')+
+       (HASGOOD(u)?'<span class="pill g">strength</span>':'')+(sevOf(u)==='r'?'<span class="pill r">red flag</span>':'')+'</td></tr>').join('')+
      '</table></div></div></div>';
   const el=document.getElementById('detail'); el.innerHTML=h; el.scrollTop=0;
   el.querySelectorAll('.catrow').forEach(r=>r.onclick=()=>{
@@ -3001,7 +3014,7 @@ async function paintCategory(cat,funds){
     lst.innerHTML='<div class="tw"><table class="t"><tr><th>Fund</th><th>1Y</th><th>3Y</th><th>5Y</th><th>Worst fall</th><th>Flags</th></tr>'+
       sorted.map((r,i)=>'<tr class="catrow2" data-i="'+i+'"><td class="nm">'+esc(r.u.n)+'</td><td>'+retCell(r.m.r1)+
         '</td><td>'+retCell(r.m.r3)+'</td><td>'+retCell(r.m.r5)+'</td><td>'+retCell(r.m.mdd)+'</td><td>'+
-        (sevOf(r.u)==='r'?'<span class="pill r">red</span>':'')+
+        (HASGOOD(r.u)?'<span class="pill g">strength</span>':'')+(sevOf(r.u)==='r'?'<span class="pill r">red flag</span>':'')+
         (r.u.dossier&&r.u.dossier.flags?'<span class="pill">fund</span>':'')+'</td></tr>').join('')+
       '</table></div><div class="dnote">Ranked by three-year return. Click any row to open the fund.</div>';
     lst.querySelectorAll('.catrow2').forEach(tr=>tr.onclick=()=>{
@@ -3015,8 +3028,6 @@ async function paintCategory(cat,funds){
    ============================================================ */
 function renderHome(){
   if(!ONLINE&&OFFLINE_REASON) { /* offline still shows the research, minus live numbers */ }
-  const redHouses=Object.keys(AMCS).filter(n=>(AMCS[n].flags||[]).some(f=>f.s==='r')).sort();
-  const redFunds=UNIVERSE.filter(u=>(u.dossier&&u.dossier.flags||[]).some(f=>f.s==='r'));
   const res=UNIVERSE.filter(u=>u.dossier&&u.dossier.flags).length;
   let h='<div class="wrap doc">'+
    '<h1>The market right now</h1>'+
@@ -3024,45 +3035,38 @@ function renderHome(){
    Object.keys(AMCS).length+' fund houses researched &nbsp;·&nbsp; '+res+' funds written up</div>'+
    '<div id="market"><div class="load">measuring the three market segments…</div></div>';
 
-  h+='<h2 class="sec">What the research says</h2>'+
-   '<div class="prose"><p>Most red flags in Indian mutual funds are <b>house-level facts</b> &mdash; front-running, '+
-   'wind-ups, ownership changes, manager exits. They apply to every scheme the house runs, which is why this is the '+
-   'layer worth knowing. '+redHouses.length+' of the '+Object.keys(AMCS).length+' houses researched carry at least one red flag.</p></div>'+
-   '<div class="tw"><table class="t"><tr><th>Fund house</th><th style="text-align:left">The finding</th><th>Schemes</th></tr>'+
-   redHouses.map(n=>{
-     const a=AMCS[n], f=(a.flags||[]).find(x=>x.s==='r');
-     const cnt=UNIVERSE.filter(u=>u.amc===n).length;
-     return '<tr class="hrow" data-h="'+esc(n)+'"><td class="nm">'+esc(n)+'</td><td style="text-align:left">'+
-       f.t+'</td><td>'+cnt+'</td></tr>';
-   }).join('')+'</table></div>'+
-   '<div class="dnote">Click a house to read the full record. A house not listed here either has no red flag or has not been researched &mdash; the fund houses page says which.</div>';
-
-  if(redFunds.length){
-    h+='<h2 class="sec">Funds carrying a red flag of their own</h2>'+
-     '<div class="tw"><table class="t"><tr><th>Fund</th><th style="text-align:left">The finding</th></tr>'+
-     redFunds.map((u,i)=>{
-       const f=u.dossier.flags.find(x=>x.s==='r');
-       return '<tr class="frow" data-i="'+i+'"><td class="nm">'+esc(u.n)+'</td><td style="text-align:left">'+f.t+'</td></tr>';
-     }).join('')+'</table></div>';
-  }
+  /* every researched name, biggest first, with both sides in the same row */
+  const pick=(fl,x)=>{const f=x==='g'?fl.find(f=>f.s==='g'):fl.find(f=>f.s==='r')||fl.find(f=>f.s==='a'); return f?f.t:'<span style="color:var(--faint)">Nothing found</span>'};
+  const both=(rows,head)=>{const t=l=>'<div class="tw"><table class="t both"><tr><th>'+head+'</th><th>In its favour</th><th>To weigh up</th></tr>'+l.join('')+'</table></div>';
+    return t(rows.slice(0,8))+(rows.length>8?det('Show the other '+(rows.length-8),t(rows.slice(8))):'')};
+  const count=n=>UNIVERSE.filter(u=>u.amc===n).length, resFunds=UNIVERSE.filter(u=>u.dossier&&u.dossier.flags);
+  h+='<h2 class="sec">The fund houses, both sides</h2>'+
+   '<div class="prose"><p>Governance, ownership and who runs the money are facts about the house, so they apply to every scheme it runs.</p></div>'+
+   both(Object.keys(AMCS).sort((x,y)=>count(y)-count(x)).map(n=>'<tr class="hrow" data-h="'+esc(n)+'"><td class="nm">'+esc(n)+'</td><td>'+
+     pick(AMCS[n].flags||[],'g')+'</td><td>'+pick(AMCS[n].flags||[],'x')+'</td></tr>'),'Fund house')+
+   '<div class="dnote">Largest number of schemes first. Click a house for the full record.</div>';
+  if(resFunds.length) h+='<h2 class="sec">The funds written up so far</h2>'+
+   both(resFunds.map((u,i)=>'<tr class="frow" data-i="'+i+'"><td class="nm">'+esc(u.n)+'</td><td>'+pick(u.dossier.flags,'g')+'</td><td>'+pick(u.dossier.flags,'x')+'</td></tr>'),'Fund')+
+   '<div class="dnote">&ldquo;Nothing found&rdquo; means nothing in the research so far. It is not a verdict.</div>';
   h+='<h2 class="sec">Start from a category</h2>'+
    '<div class="prose"><p>Pick any category from the filter row above to see how it has actually performed &mdash; '+
    'the median fund, the spread between best and worst, how many beat their index, and every fund in it ranked.</p></div>'+
-   '<h2 class="sec">Or start from a problem</h2><ul class="bl">'+
+   '<h2 class="sec">Or start from a topic</h2><ul class="bl">'+
+   '<li><b>consistent</b> &mdash; funds and houses that kept to their process when it was out of favour.</li>'+
    '<li><b>manager change</b> &mdash; funds whose lead manager has left while the factsheet still shows their record.</li>'+
    '<li><b>governance</b> &mdash; houses that have faced regulatory action.</li>'+
    '<li><b>liquidity</b> &mdash; funds that would take weeks to sell down under stress.</li>'+
    '<li><b>wound up</b> &mdash; what happens when debt risk finally arrives.</li>'+
    '<li><b>ownership</b> &mdash; houses being sold, merged or rebranded.</li></ul>'+
    '<div class="note" style="margin-top:24px"><b>How to use it.</b> Flags are prompts to investigate, never verdicts, '+
-   'and nothing here is a recommendation. A red flag does not mean sell &mdash; it means a client is entitled to hear '+
+   'and nothing here is a recommendation. A strength does not mean buy, and a red flag does not mean sell. It means a client is entitled to hear '+
    'something before they find it out themselves. Verify manager and regulatory facts against the AMC&rsquo;s own '+
    'disclosures before acting in a client context.</div></div>';
   const el=document.getElementById('detail'); el.innerHTML=h; el.scrollTop=0;
   el.querySelectorAll('.hrow').forEach(r=>r.onclick=()=>{view='houses';renderDetail();
     setTimeout(()=>{const ds=document.querySelectorAll('details.more');
       for(const d of ds) if(d.querySelector('summary').textContent.indexOf(r.dataset.h)>=0){d.open=true;d.scrollIntoView();break}},60)});
-  el.querySelectorAll('.frow').forEach(r=>r.onclick=()=>{selected=redFunds[+r.dataset.i];view='fund';chartMode='g';renderList();renderDetail()});
+  el.querySelectorAll('.frow').forEach(r=>r.onclick=()=>{selected=resFunds[+r.dataset.i];view='fund';chartMode='g';renderList();renderDetail()});
   if(ONLINE) marketBlock().then(html=>{const m=document.getElementById('market'); if(m&&view==='home') m.innerHTML=html});
   else {const m=document.getElementById('market'); if(m) m.innerHTML='<div class="note">Live market data needs a connection &mdash; <b>'+esc(OFFLINE_REASON)+'</b>.</div>'}
 }

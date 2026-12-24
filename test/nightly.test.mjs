@@ -6,6 +6,10 @@ test('Quantum funds are not filed under Quant',()=>{
   const U=E.build(['Quantum Value Fund - Direct Plan - Growth','Quant Small Cap Fund - Direct Plan - Growth'].map((n,i)=>({schemeCode:i+1,schemeName:n})));
   assert.equal(U[0].amc,'Quantum'); assert.equal(U[1].amc,'Quant');
 });
+test('house research reaches every fund of the house',()=>{
+  const U=E.build(['Aditya Birla Sun Life Gilt Fund - Direct Plan - Growth','Parag Parikh Liquid Fund - Direct Plan - Growth'].map((n,i)=>({schemeCode:i+1,schemeName:n})));
+  assert.ok(U.every(u=>u.amcDossier));
+});
 test('the trimmed list keeps growth plans and honest totals',()=>{
   const t=trim([{schemeCode:1,schemeName:'A Direct Growth'},{schemeCode:2,schemeName:'A Direct IDCW'},{schemeCode:3,schemeName:'A Regular Growth'}]);
   assert.equal(t.total,3); assert.equal(t.direct,2); assert.equal(t.rows.length,2);
@@ -14,6 +18,11 @@ test('a sharp fall is reported once',()=>{
   const m=E.computeMetrics(rows(800,i=>i===799?90:100+i*.001)), u={n:'X',code:1,cat:'Flexi Cap'};
   const ev=eventsFor(u,m,{t:m.series.at(-2).t,v:m.series.at(-2).v,mdd:0},E); assert.ok(ev.some(e=>e.kind==='move'));
   assert.equal(eventsFor(u,m,{t:m.latest.t,v:90,mdd:m.mdd},E).length,0); assert.equal(eventsFor(u,m,undefined,E).length,0);
+});
+test('a full recovery is reported, and an ordinary new high is not',()=>{
+  const u={n:'X',code:1,cat:'Flexi Cap'}, kinds=f=>{const m=E.computeMetrics(rows(800,f)); return eventsFor(u,m,{t:m.series.at(-2).t,v:m.series.at(-2).v,mdd:m.mdd},E).map(e=>e.kind)};
+  assert.deepEqual(kinds(i=>i===799?120.5:i<700?100+i/35:i<750?120-(i-700)*.2:110+(i-750)*.2),['recovered']);
+  assert.deepEqual(kinds(i=>100+i/35),[]);
 });
 test('the worker reads each reply shape and refuses strangers',async()=>{
   const ok='x {"first":[],"asks":[]} y';

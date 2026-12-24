@@ -120,12 +120,20 @@ async function buildFacts(items,onStep){
   let done=0;
   await pool(items,async(it,i)=>{ms[i]=await metricsFor(it.u); onStep(++done,items.length)},4);
   const large=await benchMetrics('large',null), mid=await benchMetrics('mid',null), small=await benchMetrics('small',null);
-  const houseSaid={};
+  const houseSaid={}, houseGood={};
   for(let i=0;i<items.length;i++){
     const u=items[i].u, nm=u.n, d=u.dossier||{}; let m=ms[i];
     const src=((d.src||[])[0]||[])[1];
     (d.flags||[]).filter(f=>f.s!=='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:f.s==='r'?'red':'amber',
       title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:src,by:'your research'}));
+    /* the good is held to the same standard as the bad: research with a source, or a number past the same cut-off */
+    (d.flags||[]).filter(f=>f.s==='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:'good',
+      title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:src,by:'your research'}));
+    if(u.amcDossier&&!houseGood[u.amc]&&!(d.flags||[]).some(f=>f.s==='g')){
+      const f=(u.amcDossier.flags||[]).find(f=>f.s==='g'&&(RUN_BY_A_MANAGER.test(u.cat)||/governance|ownership|stability|backing/i.test(f.w)));
+      if(f){houseGood[u.amc]=1; add({fund:nm,u:u,house:u.amc,kind:'good',
+        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:((u.amcDossier.src||[])[0]||[])[1],by:'your research'})}
+    }
     /* a house flag is raised once, on the first fund it applies to. A manager leaving
        says nothing about an index, gold or debt fund, so those do not trigger it. */
     if(u.amcDossier&&!houseSaid[u.amc]&&!(d.flags||[]).some(f=>f.s==='r')){
@@ -153,10 +161,12 @@ async function buildFacts(items,onStep){
       const b=u.cat==='Small Cap'?small:u.cat==='Mid Cap'?mid:large;
       if(b&&b.u!==u&&m.r3!==null&&b.m.r3!==null&&Math.abs(b.m.latest.t-m.latest.t)<=7*DAY){const x=+m.r3.toFixed(1)-+b.m.r3.toFixed(1), pair=' ('+m.r3.toFixed(1)+'% against '+b.m.r3.toFixed(1)+'%).';
         if(Math.abs(x)<.5) add({fund:nm,u:u,kind:'level',title:'Level with an index fund',text:nm+': about level with '+b.u.n+' over three years'+pair,by:'computed'});
-        else add({fund:nm,u:u,kind:x<-1?'lag':'lead',title:(x<0?'Behind':'Ahead of')+' an index fund',text:nm+': '+Math.abs(x).toFixed(1)+' points a year '+(x<0?'behind':'ahead of')+' '+b.u.n+' over three years'+pair,by:'computed'})}
+        else add({fund:nm,u:u,kind:x<-1?'lag':x>1?'lead':'level',title:(x<0?'Behind':'Ahead of')+' an index fund',text:nm+': '+Math.abs(x).toFixed(1)+' points a year '+(x<0?'behind':'ahead of')+' '+b.u.n+' over three years'+pair,by:'computed'})}
     }
     const rk=RANKS&&RANKS.funds[u.code];
-    if(rk) add({fund:nm,u:u,kind:rk[0]/rk[1]>.75?'lag':'rank',title:'Category rank',text:nm+': ranked '+rk[0]+' of '+rk[1]+' '+u.cat+' funds on three-year return, as of '+fmtDate(Date.parse(RANKS.made))+'.',by:'computed'});
+    if(rk) add({fund:nm,u:u,kind:rk[0]/rk[1]>.75?'lag':rk[0]/rk[1]<=.25?'top':'rank',title:'Category rank',text:nm+': ranked '+rk[0]+' of '+rk[1]+' '+u.cat+' funds on three-year return, as of '+fmtDate(Date.parse(RANKS.made))+'.',by:'computed'});
+    if(m.roll3&&m.roll3.neg===0&&m.roll3.n>40&&!/^(Liquid|Overnight|Money Market|Arbitrage)/.test(u.cat))
+      add({fund:nm,u:u,kind:'steady',title:'No losing three-year stretch',text:nm+': no three-year holding period '+(since?since.trim():'on record')+' has lost money, across '+m.roll3.n+' tested.',by:'computed'});
     let pk=0; for(const p of m.series) if(p.v>pk) pk=p.v;
     const now=(m.latest.v/pk-1)*100;
     if(now<=-5&&sd<=10) add({fund:nm,u:u,kind:'down',v:now,title:'Below its high',text:nm+': currently '+Math.abs(now).toFixed(0)+'% below its highest NAV.',by:'computed'});
@@ -182,6 +192,21 @@ async function buildFacts(items,onStep){
 
 /* ---------- the written-rules brief: always available, no AI ---------- */
 const ORDER={red:0,break:1,conc:3,overlap:4,lag:5,amber:6,down:7,gap:8,short:9,fall:10,lock:11};
+/* the other side of the page: one line per fund, starting with the funds just raised */
+const GOOD={good:0,top:1,lead:2,steady:3};
+const bestOf=(F,fund)=>F.filter(f=>f.fund===fund&&GOOD[f.kind]!==undefined).sort((a,b)=>GOOD[a.kind]-GOOD[b.kind])[0];
+function goodSide(F,first){
+  const raised=first.flatMap(x=>x.cites).map(id=>(F.find(f=>f.id===id)||{}).fund), funds=[...new Set(raised.concat(F.map(f=>f.fund)))].filter(Boolean);
+  const all=funds.map(n=>bestOf(F,n)).filter(Boolean), show=all.slice(0,Math.max(3,first.length));
+  return {show:show.map(f=>({say:f.brief||f.text,cites:[f.id]})),more:all.length-show.length,none:funds.filter(n=>!bestOf(F,n))};
+}
+/* an answer built only on bad news also carries the best thing on record for that fund */
+function bothSides(a,F){
+  const c=a.cites.map(id=>F.find(f=>f.id===id)), n=c[0]&&c[0].fund; if(!n||c.some(f=>GOOD[f.kind]!==undefined||f.fund!==n)) return a;
+  /* a question about numbers is balanced with a number, not with an unrelated virtue */
+  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(about?F:F.filter(f=>f.kind!=='good'),n); if(!g||c.some(f=>f.kind==='break')) return a;
+  const t=c[0].house?(g.brief||g.text):(g.brief||g.text).replace(n+': ','').replace(/^(ranked|no three)/,'it is $1').replace('it is no three','no three'); return {q:a.q,a:a.a+' On the other side: '+t,cites:a.cites.concat(g.id)};
+}
 const MUST=f=>f.kind==='break'||f.kind==='red';
 function rulesBrief(F){
   const ranked=F.filter(f=>ORDER[f.kind]!==undefined).sort((a,b)=>ORDER[a.kind]-ORDER[b.kind]);
@@ -197,7 +222,7 @@ function rulesBrief(F){
   if(lag) asks.push({q:'Is '+lag.fund+' doing its job?',a:lag.text,cites:[lag.id]});
   if(ov) asks.push({q:'Do I need all of these funds?',a:ov.text,cites:[ov.id]});
   if(fall&&asks.length<3) asks.push({q:'How bad could it get?',a:fall.text,cites:[fall.id]});
-  return {first:first,asks:asks.slice(0,3)};
+  return {first:first,asks:asks.slice(0,3).map(a=>bothSides(a,F)),good:goodSide(F,first)};
 }
 
 /* ---------- the AI's part ----------
@@ -220,17 +245,17 @@ function checkAI(j,F){
   j=j&&typeof j==='object'?j:{};
   const must=base.first.filter(x=>MUST(F.find(f=>f.id===x.cites[0]))), used=new Set(must.flatMap(x=>x.cites)), first=must.slice();
   for(const id of Array.isArray(j.first)?j.first.slice(0,6):[]){
-    const f=typeof id==='string'&&byId(id); if(!f){dropped++;continue}
+    const f=typeof id==='string'&&byId(id); if(!f||ORDER[f.kind]===undefined){dropped++;continue}
     if(used.has(id)||first.length>=Math.max(3,must.length+1)) continue; used.add(id); first.push({say:say(f),cites:[id]});
   }
   for(const b of base.first){if(first.length>=3) break; if(!used.has(b.cites[0])){used.add(b.cites[0]); first.push(b)}}
   const asks=[];
   for(const a of Array.isArray(j.asks)?j.asks.slice(0,5):[]){
     const c=a&&Array.isArray(a.cites)?a.cites.slice(0,2).map(byId):[];
-    if(asks.length<3&&c.length&&c.every(Boolean)&&goodQuestion(a.q,c,F)) asks.push({q:a.q.trim(),a:c.map(say).join(' '),cites:c.map(f=>f.id)}); else if(asks.length<3) dropped++;
+    if(asks.length<3&&c.length&&c.every(Boolean)&&goodQuestion(a.q,c,F)) asks.push(bothSides({q:a.q.trim(),a:c.map(say).join(' '),cites:c.map(f=>f.id)},F)); else if(asks.length<3) dropped++;
   }
   for(const b of base.asks){if(asks.length>=3) break; if(!asks.some(x=>x.cites.some(c=>b.cites.indexOf(c)>=0))) asks.push(b)}
-  return {first:first,asks:asks,dropped:dropped};
+  return {first:first,asks:asks,good:goodSide(F,first),dropped:dropped};
 }
 async function askAI(){
   const url=window.FUNDLENS_AI; if(!url) return;
@@ -287,6 +312,9 @@ function renderPrep(){
   if(b&&(P.state==='done'||P.state==='writing')){
     h+='<h2 class="sec" id="raise" tabindex="-1" style="outline:none">Raise first</h2>'+(b.first.length?'<ol class="brief">'+b.first.map(x=>'<li><div class="say">'+esc(x.say)+'</div>'+citeHTML(x.cites)+'</li>').join('')+'</ol>'
         :'<div class="note">Nothing in the numbers or the research needs raising. That is worth telling the client too.</div>');
+    const g=b.good, noneSay=g.none.length?'Nothing stood out in favour of '+g.none.join(', ')+' in what was checked.':'';
+    h+='<h2 class="sec">In their favour</h2>'+(g.show.length?'<ol class="brief">'+g.show.map(x=>'<li><div class="say">'+esc(x.say)+'</div>'+citeHTML(x.cites)+'</li>').join('')+'</ol>':'')+
+      (g.more?'<div class="phint">'+g.more+' more in the facts below.</div>':'')+(noneSay?'<div class="phint" style="margin-top:6px">'+esc(noneSay)+'</div>':'');
     if(b.asks.length) h+='<h2 class="sec">They may ask</h2><ol class="brief">'+b.asks.map(x=>'<li><div class="qq">'+esc(x.q)+'</div><div class="say">'+esc(x.a)+'</div>'+citeHTML(x.cites)+'</li>').join('')+'</ol>';
     h+='<div class="prow noprint">'+(window.FUNDLENS_AI&&!P.ai?'<button class="pbtn" id="pai"'+(P.state==='writing'?' disabled':'')+'>'+(P.state==='writing'?'Writing…':'Sharpen with AI')+'</button>':'')+
       '<button class="pbtn q" id="pcopy">Copy brief</button><button class="pbtn q" id="pprint">Print</button></div>'+
@@ -308,7 +336,7 @@ function renderPrep(){
   el.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{const f=document.getElementById('fx-'+c.dataset.f); el.querySelectorAll('.fx.hit').forEach(z=>z.classList.remove('hit')); f.classList.add('hit'); f.scrollIntoView({block:'center'})});
   const on=(id,fn)=>{const e=document.getElementById(id); if(e) e.onclick=fn};
   on('prun',runPrep); on('pai',askAI); on('pprint',()=>window.print());
-  on('pcopy',async e=>{const t='RAISE FIRST\n'+b.first.map((x,i)=>(i+1)+'. '+x.say).join('\n')+'\n\nTHEY MAY ASK\n'+b.asks.map(x=>'Q: '+x.q+'\nA: '+x.a).join('\n\n')+'\n\nCHECK BEFORE YOU DIAL\n'+[...el.querySelectorAll('.bl li')].map(l=>'- '+l.textContent).join('\n')+'\n\nTalking points for a conversation, not a recommendation to buy or sell.';
+  on('pcopy',async e=>{const t='RAISE FIRST\n'+b.first.map((x,i)=>(i+1)+'. '+x.say).join('\n')+'\n\nIN THEIR FAVOUR\n'+b.good.show.map((x,i)=>(i+1)+'. '+x.say).join('\n')+(b.good.none.length?'\nNothing stood out in favour of '+b.good.none.join(', ')+' in what was checked.':'')+'\n\nTHEY MAY ASK\n'+b.asks.map(x=>'Q: '+x.q+'\nA: '+x.a).join('\n\n')+'\n\nCHECK BEFORE YOU DIAL\n'+[...el.querySelectorAll('.bl li')].map(l=>'- '+l.textContent).join('\n')+'\n\nTalking points for a conversation, not a recommendation to buy or sell.';
     try{await navigator.clipboard.writeText(t); e.target.textContent='Copied'}catch(_){e.target.textContent='Copy blocked by browser'}});
 }
 
@@ -318,7 +346,7 @@ function watchHTML(){
   const d=WATCH.days[0]; if(!d) return '';
   const late=(Date.now()-Date.parse(d.ran))/DAY>2;
   return '<h2 class="sec">Since the last check</h2><div class="phint" style="margin-bottom:10px">'+d.checked+' of '+d.total+' researched funds checked on '+fmtDate(Date.parse(d.ran))+(late?'. The nightly check has not run since then.':'')+(d.missing&&d.missing.length?'. No prices for '+esc(d.missing.join(', '))+', so not checked':'')+'</div>'+
-    '<ul class="watch">'+(d.first?'<li>First check done. Changes will show here from tomorrow.</li>':d.events.length?d.events.slice(0,6).map(e=>'<li><b>'+esc(e.fund)+'</b> '+esc(e.text)+'</li>').join(''):'<li>Nothing unusual. No sharp moves, new lows or missing NAVs.</li>')+'</ul>';
+    '<ul class="watch">'+(d.first?'<li>First check done. Changes will show here from tomorrow.</li>':d.events.length?d.events.slice(0,6).map(e=>'<li><b>'+esc(e.fund)+'</b> '+esc(e.text)+'</li>').join(''):'<li>Nothing unusual. No sharp moves, new lows, recoveries or missing NAVs.</li>')+'</ul>';
 }
 const listBase=renderList;
 renderList=function(){
