@@ -342,10 +342,12 @@ function inferCat(name){
   return 'Other';
 }
 /* strip plan/option noise so the displayed name is readable */
+/* ordinary words the feed writes in capitals */
+const SHOUT=/^(FUNDS?|PLAN|GROWTH|DEBT|BANDHAN|TERM|CAP|ADVANTAGE|INDEX|INDIA|BANK|BANKS|SHORT|HYBRID|BARODA|PARIBAS|SUNDARAM|GILT|EQUITY|LIQUID|OPPORTUNITIES|LARGE|MID|MULTI|SMALL|ARBITRAGE|CAPITAL|ASSET|ULTRA|CONSERVATIVE|INCOME|CANARA|ROBECO|SAVINGS|SAVER|TAX|LONG|OVERNIGHT|ALLOCATION|BANKING|BOND|BHARAT|PRUDENTIAL|PLUS|GOVERNMENT|SECURITIES|AGGRESSIVE|MIDCAP|FOCUSED|GOLD|SILVER|CREDIT|RISK|FINANCIAL|SERVICES|FLEXI|FLEXICAP|MULTICAP|MICRO|TATA|SENSEX|TOTAL|MARKET|THE|INFRASTRUCTURE|DYNAMIC|MEDIUM|LOW|DURATION|FLOATING|RATE|BALANCED|KOTAK|QUANTUM|QUANT|CORPORATE|HOUSING|MOMENTUM|QUALITY|VALUE|TRANSPORTATION|AND|LOGISTICS|INNOVATION|MANUFACTURING|HEALTHCARE|CONTRA|CONSUMPTION|TECHNOLOGY|AXIS|DIVIDEND|YIELD|NEXT|RETIREMENT|ENERGY|BAJAJ|FINSERV|ETHICAL|PASSIVE|TREASURY|ANGEL|ONE|NAVI|CHILDREN|INVESCO|SHRIRAM|NIFTY|NASDAQ|SPECIAL|BUSINESS|CYCLE)$/;
 function cleanName(s){
   return s.replace(/\s*[-–—]?\s*(direct|regular)\s*plan.*$/i,'')
           .replace(/\s*[-–—]\s*growth.*$/i,'')
-          .replace(/\s+-\s+$/,'').replace(/\s{2,}/g,' ').trim();
+          .replace(/\s*[-–—]\s*$/,'').replace(/\s{2,}/g,' ').trim().replace(/\b[A-Z]{3,}\b/g,w=>SHOUT.test(w)?w[0]+w.slice(1).toLowerCase():w);
 }
 /* The AMFI feed is an ARCHIVE, not a catalogue of what you can buy today.
    It carries every scheme ever registered, including hundreds of closed-ended
@@ -912,15 +914,7 @@ function ladder(m){
 /* ---- what a regular-plan investor actually pays ---- */
 async function costGap(u){
   if(!MASTER||!u.code) return null;
-  const toks=normalise(u.n).split(' ').filter(Boolean);
-  let reg=null,bl=1e9;
-  for(const sc of MASTER){
-    const n=normalise(sc.schemeName);
-    if(n.indexOf('regular')<0||n.indexOf('growth')<0) continue;
-    if(/idcw|dividend|bonus|payout|reinvest/.test(n)) continue;
-    let ok=true; for(const t of toks) if(n.indexOf(t)<0){ok=false;break}
-    if(ok&&n.length<bl){bl=n.length;reg=sc}
-  }
+  const hit=regularOf(u), reg=hit&&{schemeCode:hit.code,schemeName:hit.n};
   if(!reg) return null;
   try{
     const j=await loadNav(reg.schemeCode);
@@ -969,12 +963,13 @@ function yrs(d){return (d/365.25).toFixed(1)}
 function isEquity(cat){return !/Liquid|Overnight|Ultra Short|Low Duration|Money Market|Short Duration|Corporate Bond|Banking|Gilt|Dynamic Bond|Credit Risk|Arbitrage|Target Maturity|Floater|Debt/.test(cat)}
 
 /* points derived from the numbers — same rules as before, phrased as sentences */
+const sinceY=m=>' since '+new Date(m.series[0].t).getUTCFullYear();
 function computedPoints(u,m){
   if(!m) return [];
   const o=[], eq=isEquity(u.cat);
-  if(m.mdd<-45) o.push({s:'r',t:'It has fallen '+Math.abs(m.mdd).toFixed(0)+'% before',
+  if(m.mdd<-45) o.push({s:'r',t:'It has fallen '+Math.abs(m.mdd).toFixed(0)+'%'+sinceY(m),
     b:'Peak to trough, on its own record. A client who cannot sit through that without redeeming is mismatched to this fund, whatever its returns look like.',e:'Computed from full NAV history'});
-  else if(m.mdd<-30&&eq) o.push({s:'a',t:'Worst fall on record: '+Math.abs(m.mdd).toFixed(0)+'%',
+  else if(m.mdd<-30&&eq) o.push({s:'a',t:'Worst fall'+sinceY(m)+': '+Math.abs(m.mdd).toFixed(0)+'%',
     b:'Normal for the asset class, but say it out loud in a review so the next one is not a surprise.',e:'Computed from full NAV history'});
   else if(m.mdd<-12&&!eq) o.push({s:'r',t:'A '+Math.abs(m.mdd).toFixed(0)+'% fall is unusual for a debt fund',
     b:'That is equity-like behaviour in something most clients hold as their safe money. Find out what credit or duration risk produced it.',e:'Computed from full NAV history'});
@@ -994,7 +989,7 @@ function computedPoints(u,m){
     b:'Not enough history to judge across a full cycle. Whatever it shows covers one market regime.',e:'NAV history length'});
   /* baseline points, so every fund has real substance here rather than an empty section */
   if(!o.some(x=>/fall|fallen/i.test(x.t)))
-    o.push({s:m.mdd<-25?'a':'n',t:'Worst fall on record: '+Math.abs(m.mdd).toFixed(0)+'%',
+    o.push({s:m.mdd<-25?'a':'n',t:'Worst fall'+sinceY(m)+': '+Math.abs(m.mdd).toFixed(0)+'%',
       b:'Over '+m.years.toFixed(1)+' years of daily NAV'+(m.recoveryDays?', recovered in '+yrs(m.recoveryDays)+' years.':', not yet recovered.'),
       e:'Computed from full NAV history'});
   if(m.roll3&&!o.some(x=>/three-year/i.test(x.t)))
@@ -1172,7 +1167,7 @@ function paintPoints(u,m){
   const side=(t,c,l,none)=>'<div class="subh '+c+'">'+t+'</div>'+(l.length?'<ul class="pts">'+l.slice(0,3).map(ptHTML).join('')+'</ul>'+
       (l.length>3?det((l.length-3)+' more','<ul class="pts">'+l.slice(3).map(ptHTML).join('')+'</ul>'):'')
     :m?'<div class="note" style="margin-bottom:14px">'+none+'</div>':'<div class="load">reading the record…</div>');
-  box.innerHTML=side('In its favour','pos',good,'Nothing stood out in its favour in what was checked.')+
+  box.innerHTML=side('In its favour','pos',good,'No researched strength on file. Any numbers in its favour are in the next section.')+
     side('To weigh up','neg',bad,'Nothing stood out against it in what was checked.')+
     (rest.length?'<div class="subh">For context</div><ul class="pts">'+rest.map(ptHTML).join('')+'</ul>':'');
 }
@@ -1453,7 +1448,7 @@ function suitability(u,m,ra,pc,cg){
   const inv=[],avo=[],fit=[];
   const eq=!isDebtCat(u.cat), idx=/^(Index|ETF)/.test(u.cat);
   if(idx) ra=null;
-  const r3=pc&&!idx?rankOf(pc,u,'r3',true):null, q=quartile(r3);
+  const saved=window.FL_RANKS&&FL_RANKS.funds[u.code], r3=idx?null:pc?rankOf(pc,u,'r3',true):saved?{rank:saved[0],of:saved[1]}:null, q=quartile(r3);
   /* --- why you would hold it --- */
   if(m.roll3&&m.roll3.min>0&&m.roll3.years>5)
     inv.push('Its worst three-year stretch so far still returned '+m.roll3.min.toFixed(1)+'% a year. That is history, not a floor.');
@@ -1481,7 +1476,7 @@ function suitability(u,m,ra,pc,cg){
   if(cg&&cg.ok&&cg.gap>0.5) avo.push('The regular plan costs about '+cg.gap.toFixed(2)+'% a year more than direct. Check which one the client actually holds.');
   /* use the deduped point list, so a fund flag and a house flag describing the
      same event are not both quoted; and never case-fold a title (it eats proper nouns) */
-  if(!avo.length) avo.push('Nothing in the record argues against it. That is not the same as it being right for a given client. Suitability is about the person, not the fund.');
+  if(!avo.length) avo.push('No number crossed our cut-offs against it. That is not the same as it being right for a given client.');
   /* --- who it suits --- */
   let minY=3;
   if(m.recoveryDays) minY=Math.max(minY,Math.ceil(m.recoveryDays/365.25)+2);
@@ -1491,7 +1486,7 @@ function suitability(u,m,ra,pc,cg){
   fit.push('<b>Minimum horizon: about '+minY+' years.</b> Based on how long its worst fall took to recover, and never under five years for an equity fund.');
   if(eq&&m.mdd<-30) fit.push('Someone who can watch roughly '+Math.abs(m.mdd).toFixed(0)+'% of the value disappear on a statement and not act. If that is not the client, the allocation is too large regardless of the fund.');
   else if(eq) fit.push('An investor comfortable with equity volatility, having seen a '+Math.abs(m.mdd).toFixed(0)+'% fall here historically.');
-  else fit.push('Suited to money with a defined near-term purpose. Worst fall on record is '+Math.abs(m.mdd).toFixed(1)+'%, so treat it as capital-stable rather than capital-guaranteed.');
+  else fit.push('Suited to money with a defined near-term purpose. Its worst fall'+sinceY(m)+' is '+Math.abs(m.mdd).toFixed(1)+'%, so treat it as capital-stable rather than capital-guaranteed.');
   fit.push('<b>Not for</b> money needed inside '+minY+' years, or for a client who has told you they would sell in a downturn.');
   const li=lockIn(u.cat);
   if(u.cat==='ELSS') fit.push('<b>Locked in:</b> '+li.t+'. That constrains the response if something changes.');

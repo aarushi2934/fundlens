@@ -57,10 +57,12 @@ header.top{padding:14px 24px;background:var(--bg)} .status.ok{color:var(--muted)
 #factsbox{margin-top:34px} details.more>summary{color:var(--ink)} .hs{display:grid;grid-template-columns:150px 74px 1fr;gap:4px 14px;font-weight:400;align-items:baseline} .hs small{color:var(--muted)}
 .chip,.swap button{font-family:var(--sans)} .row.sel{border-left-color:var(--ink)} .pts .e{font-family:var(--sans)} .pts .e a{color:inherit}
 @media(max-width:820px){
-  header.top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 18px} header.top>*{flex:none} header.top .grow,header.top .status.ok{display:none}
+  header.top{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 44px),transparent);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 18px} header.top>*{flex:none} header.top .grow,header.top .status.ok{display:none}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} .chips>*{flex:none} #catpick{order:-1;max-width:150px} .searchwrap{padding:10px 18px} #q,#catpick,.hold select{font-size:16px} #q{min-width:0}
   body.browsing .list{display:none} body.listing .list{display:block;max-height:44vh}
   .wrap{padding:24px 18px 60px} .sheet{padding-top:28px} .sheet>h1{font-size:35px} .doc h1{font-size:28px} .lede{font-size:17px} .mix{font-size:19px;margin-top:24px}
   .sides{grid-template-columns:1fr;gap:26px;margin-top:24px} .big{margin-top:38px} .hs{grid-template-columns:1fr auto} .hs span{grid-column:1/-1}
 }
 @media print{.sides{gap:28px} .sheet{padding-top:0} .cite{display:none}}
+
+@media(max-width:820px){header.top::after{content:'';flex:none;width:28px;height:1px}}

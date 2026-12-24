@@ -105,9 +105,9 @@ const FUNDS=[
    "s": "g",
    "w": "Key person",
    "t": "The new manager knows the house",
-   "b": "Amit Ganatra worked at HDFC AMC from 2020 to 2022, then led equities at Invesco India until January 2026. The change went to a named manager with a public record.",
-   "e": "HDFC AMC, June 2026",
-   "u": "https://files.hdfcfund.com/s3fs-public/users/user11309/AMIT_GANATRA-DP.pdf",
+   "b": "Amit Ganatra worked at HDFC AMC from 2020 to 2022, then led equities at Invesco India until January 2026.",
+   "e": "MarketScreener profile, 2026",
+   "u": "https://it.marketscreener.com/insider/AMIT-GANATRA-A0KEI5/",
    "c": "2026-12-25"
   }
  ],
@@ -309,7 +309,7 @@ const FUNDS=[
   "About ₹1.1 lakh crore in December 2026. Its October 2026 disclosure put half the portfolio at 43 days and a quarter at 21."
  ],
  "watch": [
-  "In a sharp, sustained drawdown with heavy redemptions, a 34-day liquidation runway means the fund may have to sell its most liquid names first, leaving remaining investors with a progressively less liquid residual portfolio.",
+  "In a sharp, sustained drawdown with heavy redemptions, the fund may have to sell its most liquid names first, leaving remaining investors with a progressively less liquid residual portfolio.",
   "Compare against Nippon India Growth Mid Cap, which carries roughly ₹47,419 crore but reports just 9 days for 50%, a far better liquidity profile at half the size."
  ],
  "flags": [
@@ -620,7 +620,7 @@ const FUNDS=[
    "w": "Governance",
    "u": "https://www.businessworld.in/article/sebi-committee-accepts-settlements-from-nippon-and-quant-mutual-fund-executives-in-separate-cases-566289",
    "t": "2024 front-running probe, outcome not confirmed",
-   "b": "SEBI searched the AMC in June 2024, its founder was later reported to have applied to settle, and no final order was found as of 25 Dec 2026. An August 2025 report said SEBI was likely to accept. Confirm the status with the AMC.",
+   "b": "SEBI searched the AMC in June 2024, its founder was later reported to have applied to settle, and no final order was found as of 25 Dec 2026. An August 2025 report said SEBI was likely to accept the founder’s settlement. Confirm the status with the AMC.",
    "e": "",
    "c": "2026-12-25"
   },
@@ -773,9 +773,9 @@ const FUNDS=[
    "s": "g",
    "w": "Key person",
    "t": "The new manager knows the house",
-   "b": "Amit Ganatra worked at HDFC AMC from 2020 to 2022, then led equities at Invesco India until January 2026. The change went to a named manager with a public record.",
-   "e": "HDFC AMC, June 2026",
-   "u": "https://files.hdfcfund.com/s3fs-public/users/user11309/AMIT_GANATRA-DP.pdf",
+   "b": "Amit Ganatra worked at HDFC AMC from 2020 to 2022, then led equities at Invesco India until January 2026.",
+   "e": "MarketScreener profile, 2026",
+   "u": "https://it.marketscreener.com/insider/AMIT-GANATRA-A0KEI5/",
    "c": "2026-12-25"
   }
  ],
@@ -896,8 +896,8 @@ const FUNDS=[
   {
    "s": "g",
    "w": "Key person",
-   "t": "Handed to an insider, by name",
-   "b": "Amar Kalkundrikar already ran HDFC Multi Cap at the same house, so the research team and process around the fund stayed.",
+   "t": "Successor from the same house",
+   "b": "The new manager, Amar Kalkundrikar, already ran HDFC Multi Cap at the same house.",
    "e": "HDFC AMC notice, Dec 2025",
    "u": "https://files.hdfcfund.com/s3fs-public/2025-12/1325%20-%20Change%20in%20Fund%20Managers.pdf",
    "c": "2026-12-25"
@@ -1077,7 +1077,7 @@ const FUNDS=[
    "s": "a",
    "w": "Mandate",
    "t": "Credit risk is the product, not a side effect",
-   "b": "By mandate this fund holds predominantly below-AA paper. Size it as a risk allocation. Check issuer concentration and the proportion of unlisted or structured paper.",
+   "b": "By mandate this fund holds predominantly below-AA paper. Check issuer concentration and the proportion of unlisted or structured paper.",
    "e": ""
   }
  ],
@@ -1222,7 +1222,7 @@ const AMCS={
     "w": "Governance",
     "u": "https://www.businessworld.in/article/sebi-committee-accepts-settlements-from-nippon-and-quant-mutual-fund-executives-in-separate-cases-566289",
     "t": "2024 front-running probe, outcome not confirmed",
-    "b": "SEBI searched the AMC in June 2024, its founder was later reported to have applied to settle, and no final order was found as of 25 Dec 2026. An August 2025 report said SEBI was likely to accept. Confirm the status with the AMC.",
+    "b": "SEBI searched the AMC in June 2024, its founder was later reported to have applied to settle, and no final order was found as of 25 Dec 2026. An August 2025 report said SEBI was likely to accept the founder’s settlement. Confirm the status with the AMC.",
     "e": "",
     "c": "2026-12-25"
    },
@@ -1264,7 +1264,7 @@ const AMCS={
    },
    {
     "s": "a",
-    "w": "Credit",
+    "w": "Governance",
     "t": "Essel Group debt case, settled in 2020",
     "b": "The AMC and seven others paid about ₹4.2 crore to settle SEBI’s case over fixed maturity plans that held Essel Group debt.",
     "e": "SEBI settlement, April 2020",
@@ -1583,16 +1583,16 @@ const AMCS={
   ]
  },
  "Nippon India": {
-  "one": "Formerly Reliance Mutual Fund. An old case over Yes Bank bonds is close to a SEBI settlement.",
-  "body": "Nippon Life took control in 2019 and the funds were renamed from Reliance to Nippon India. The AMC paid ₹96.76 crore in 2026 to settle SEBI proceedings over Yes Bank AT-1 bonds bought in the Reliance years. SEBI’s final order was still awaited in October 2026.",
+  "one": "Formerly Reliance Mutual Fund. An old case over Yes Bank bonds is being settled with SEBI, while the CBI is prosecuting it.",
+  "body": "Nippon Life took control in 2019 and the funds were renamed from Reliance to Nippon India. The AMC paid ₹96.76 crore in 2026 to settle SEBI proceedings over Yes Bank AT-1 bonds bought in the Reliance years. SEBI’s final order was still awaited in December 2026. Separately, a CBI chargesheet dated 15 October 2026 names the chief executive as an accused. The charges are untested in court.",
   "flags": [
    {
     "s": "r",
     "w": "Governance",
-    "t": "Yes Bank bond case, SEBI order awaited",
-    "b": "The AMC paid ₹96.76 crore after SEBI agreed in principle to settle a case over Yes Bank AT-1 bonds bought between 2016 and 2019. A December 2026 report says a separate CBI case continues. Neither is a finding of guilt.",
-    "e": "October and December 2026",
-    "u": "https://www.kotakneo.com/news/regulations/nippon-amc-settles-sebi-case-yes-bank-bonds/",
+    "t": "CBI chargesheet names the chief executive",
+    "b": "Dated 15 October 2026, it names Sundeep Sikka and a former head of fixed income as accused over Yes Bank bonds bought between 2016 and 2019, and has not been tested in court. The AMC has separately paid ₹96.76 crore to settle SEBI’s case, and that order is still awaited. Neither is a finding of guilt.",
+    "e": "BW Businessworld, December 2026",
+    "u": "https://www.businessworld.in/article/nippon-amc-case-sebi-settles-cbi-prosecutes-638751",
     "c": "2026-12-25"
    },
    {
@@ -1831,8 +1831,8 @@ const AMCS={
     "w": "Key person",
     "t": "Head of equities left in January 2026",
     "b": "Amit Ganatra moved to HDFC AMC. Check who runs the fund you are looking at.",
-    "e": "HDFC AMC, 2026",
-    "u": "https://files.hdfcfund.com/s3fs-public/users/user11309/AMIT_GANATRA-DP.pdf",
+    "e": "MarketScreener profile, 2026",
+    "u": "https://it.marketscreener.com/insider/AMIT-GANATRA-A0KEI5/",
     "c": "2026-12-25"
    },
    {

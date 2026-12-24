@@ -70,7 +70,7 @@ function splitHoldings(t){
 /* a fund answers to its current name and to the older one the research was filed under */
 function coreKey(u){return u._ck||(u._ck=' '+expand(u.n)+' ')}
 function names(u){return u._nm||(u._nm=[...new Set(fullNames(u.n).concat(u.dossier?fullNames(u.dossier.n):[]).concat(u.n).map(expand))])}
-const OLD=[['aditya birla sun life frontline equity','aditya birla sun life large cap'],['canara robeco large cap equity','canara robeco large cap'],['hdfc mid cap opportunities','hdfc mid cap'],['kotak emerging equity','kotak mid cap'],['hdfc top 100','hdfc large cap'],['hdfc top 200','hdfc large cap'],
+const OLD=[['hdfc short term debt','hdfc short term'],['aditya birla sun life frontline equity','aditya birla sun life large cap'],['canara robeco large cap equity','canara robeco large cap'],['hdfc mid cap opportunities','hdfc mid cap'],['kotak emerging equity','kotak mid cap'],['hdfc top 100','hdfc large cap'],['hdfc top 200','hdfc large cap'],
  ['canara robeco emerging equities','canara robeco large and mid cap'],['hdfc hybrid equity','hdfc aggressive hybrid'],['hdfc hybrid debt','hdfc conservative hybrid'],['kotak standard multi cap','kotak flexi cap'],['axis focused 25','axis focused'],['hdfc focused 30','hdfc focused']];
 /* Certain only when every telling word matches and the fund has no telling word left
    over. "Nifty 50" never takes "Nifty 500", and "Midcap" never takes "Large and Midcap".
@@ -119,8 +119,8 @@ const BUCKET=c=>/^(Liquid|Overnight|Money Market|Ultra Short|Arbitrage)/.test(c)
 function mixOf(items){
   const ok=items.filter(i=>i.u), left=items.filter(i=>!i.u); if(!ok.length) return null;
   const sh=shares(ok), by={}, cats={}; ok.forEach((it,i)=>{const w=sh?sh[i]:100/ok.length, k=/gold|silver/i.test(it.u.n)?'gold and silver':BUCKET(it.u.cat); by[k]=(by[k]||0)+w; cats[it.u.cat]=(cats[it.u.cat]||0)+w});
-  const list=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]), t=list(by), top=list(cats)[0];
-  let say=sh?t.map(k=>Math.round(by[k])+'% '+k).join(', ')+'.':ok.length+' funds: '+t.map(k=>Math.round(by[k]/100*ok.length)+' '+k).join(', ')+'. Add amounts to see the split of money.';
+  const round=o=>{const k=Object.keys(o), f=k.map(x=>Math.floor(o[x])); let left=Math.round(k.reduce((a,x)=>a+o[x],0))-f.reduce((a,b)=>a+b,0); k.map((x,i)=>[o[x]-f[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left-->0) f[i]++}); return Object.fromEntries(k.map((x,i)=>[x,f[i]]))}, list=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]), t=list(by), top=list(cats)[0];
+  let say=sh?t.map(k=>(round(by)[k]||'under 1')+'% '+k).join(', ')+'.':ok.length+' funds: '+t.map(k=>Math.round(by[k]/100*ok.length)+' '+k).join(', ')+'. Add amounts to see the split of money.';
   if(ok.length>1&&cats[top]>=60) say+=' '+(cats[top]>99.5?'All of it is':Math.round(cats[top])+(sh?'% of the money is':'% of the funds are'))+' '+cn(top)+'.';
   return {say:say,left:left.map(i=>i.raw)};
 }
@@ -134,26 +134,28 @@ async function buildFacts(items,onStep){
     if(g){const m=await metricsFor({code:g.code}); if(m&&staleDays(m)<=45){ms[i]=m; it.reg=g}}
     if(!ms[i]) ms[i]=await metricsFor(it.u); onStep(++done,items.length)},4);
   const large=await benchMetrics('large',null), mid=await benchMetrics('mid',null), small=await benchMetrics('small',null), broad=await benchMetrics('broad',null), YARD={large:large,mid:mid,small:small,broad:broad};
-  const houseSaid={}, houseGood={};
+  const houseSaid={};
   for(let i=0;i<items.length;i++){
     const u=items[i].u, nm=u.n, d=u.dossier||{}; let m=ms[i];
     const src=((d.src||[])[0]||[])[1];
-    (d.flags||[]).filter(f=>f.s==='r'||f.s==='a').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:f.s==='r'?'red':'amber',
+    const rest=f=>plain(f.b).slice(firstLine(f.b).length).trim();
+    (d.flags||[]).filter(f=>f.s==='r'||f.s==='a').slice(0,3).forEach(f=>add({w:f.w,rest:rest(f),fund:nm,u:u,kind:f.s==='r'?'red':'amber',
       title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?src:'',by:standing(f)}));
     /* the good is held to the same standard as the bad: research with a source, or a number past the same cut-off */
     (d.flags||[]).filter(f=>f.s==='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:'good',
       title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?src:'',by:standing(f)}));
-    if(u.amcDossier&&!houseGood[u.amc]&&!(d.flags||[]).some(f=>f.s==='g')){
-      const f=(u.amcDossier.flags||[]).find(f=>f.s==='g'&&(RUN_BY_A_MANAGER.test(u.cat)||/governance|ownership|stability|backing/i.test(f.w)));
-      if(f){houseGood[u.amc]=1; add({fund:nm,u:u,house:u.amc,kind:'good',
-        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?((u.amcDossier.src||[])[0]||[])[1]:'',by:standing(f)})}
-    }
-    /* a house flag is raised once, on the first fund it applies to. A manager leaving
-       says nothing about an index, gold or debt fund, so those do not trigger it. */
-    if(u.amcDossier&&!houseSaid[u.amc]&&!(d.flags||[]).some(f=>f.s==='r')){
-      const f=(u.amcDossier.flags||[]).find(f=>f.s==='r'&&(!/key person/i.test(f.w)||RUN_BY_A_MANAGER.test(u.cat)));
-      if(f){houseSaid[u.amc]=1; add({fund:nm,u:u,house:u.amc,kind:'red',
-        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?((u.amcDossier.src||[])[0]||[])[1]:'',by:standing(f)})}
+    /* the fund house, once per house, on the first fund it applies to. A manager leaving
+       says nothing about an index, gold or debt fund. A strength of the house is only
+       shown together with the concern it answers. */
+    if(u.amcDossier&&!houseSaid[u.amc]){
+      const own=(d.flags||[]), run=RUN_BY_A_MANAGER.test(u.cat), hf=(u.amcDossier.flags||[]).filter(f=>(run||!/key person|style|process|continuity|depth|capacity|leadership/i.test(f.w))&&!own.some(o=>o.w===f.w&&o.s!=='g'));
+      const hsrc=((u.amcDossier.src||[])[0]||[])[1], put=(f,kind,extra)=>add(Object.assign({w:f.w,rest:rest(f),fund:nm,u:u,house:u.amc,kind:kind,
+        title:plain(f.t),brief:u.amc+' (the fund house): '+plain(f.t)+'. '+firstLine(f.b),text:u.amc+' (the fund house): '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?hsrc:'',by:standing(f)},extra));
+      const reds=hf.filter(f=>f.s==='r'), ambers=hf.filter(f=>f.s==='a'&&f.c), good=own.some(f=>f.s==='g')?null:hf.find(f=>f.s==='g');
+      if(reds.length||ambers.length||good){houseSaid[u.amc]=1;
+        const bad=reds.slice(0,1).map(f=>put(f,'red')).concat(ambers.slice(0,reds.length?1:2).map(f=>put(f,'amber')));
+        if(good){const p=bad.find(x=>x.w===good.w)||bad.find(x=>/governance|ownership|key person|leadership/i.test(x.w)); put(good,'good',p?{pair:p.id}:{})}
+      }
     }
     if(!m){add({fund:nm,u:u,kind:'gap',title:'No usable NAV history',text:nm+': its NAV history is too short or could not be loaded, so no return figure can be quoted for it.',by:'computed'});continue}
     const sd=staleDays(m);
@@ -170,7 +172,7 @@ async function buildFacts(items,onStep){
     }
     if(sd>10) add({fund:nm,u:u,kind:'gap',title:'NAV is '+sd+' days old',text:nm+': the latest NAV here is from '+fmtDate(m.latest.t)+', '+sd+' days ago. Check today’s NAV before quoting anything.',by:'computed'});
     const base=m.r3!==null?['three years',m.r3]:m.r1!==null?['one year',m.r1]:null;
-    if(base) add({fund:nm,u:u,kind:'ret',title:'Returns',text:nm+': '+base[1].toFixed(1)+'% a year over '+base[0]+(items[i].reg?' on the regular plan':'')+', NAV as of '+fmtDate(m.latest.t)+'.',by:'computed'});
+    if(base) add({fund:nm,u:u,kind:'ret',v:base[1],title:'Returns',text:nm+': '+base[1].toFixed(1)+'% a year over '+base[0]+(items[i].reg?' on the regular plan':'')+', NAV as of '+fmtDate(m.latest.t)+'.',by:'computed'});
     const rk=RANKS&&RANKS.funds[u.code], half=!rk||rk[0]/rk[1]<=.5;   /* beating an index is no praise for a fund in the bottom half of its own category */
     if(HAS_INDEX.test(u.cat)){
       const b=YARD[benchFor(u.cat)];
@@ -178,15 +180,15 @@ async function buildFacts(items,onStep){
         if(Math.abs(x)<.5) add({fund:nm,u:u,kind:'level',title:'Level with an index fund',text:nm+': about level with '+b.u.n+' over three years'+pair,by:'computed'});
         else add({fund:nm,u:u,kind:x<-1?'lag':x>1&&half?'lead':'level',title:(x<0?'Behind':'Ahead of')+' an index fund',text:nm+': '+Math.abs(x).toFixed(1)+' points a year '+(x<0?'behind':'ahead of')+' '+b.u.n+' over three years'+(items[i].reg?', on the regular plan':'')+pair,by:'computed'})}
     }
-    if(rk) add({fund:nm,u:u,kind:rk[0]/rk[1]>.75?'lag':rk[0]/rk[1]<=.25?'top':'rank',title:'Category rank',text:nm+': ranked '+rk[0]+' of '+rk[1]+' '+cn(u.cat)+' funds on three-year return'+(items[i].reg?', comparing direct plans':'')+', as of '+fmtDate(Date.parse(RANKS.made))+'.',by:'computed'});
+    if(rk) add({fund:nm,u:u,kind:rk[0]/rk[1]>.75?'weak':rk[0]/rk[1]<=.25?'top':'rank',title:'Category rank',text:nm+': ranked '+rk[0]+' of '+rk[1]+' '+cn(u.cat)+' funds on three-year return'+(items[i].reg?', comparing direct plans':'')+', as of '+fmtDate(Date.parse(RANKS.made))+'.',by:'computed'});
     if(m.roll3&&m.roll3.min>0&&m.roll3.years>5&&isEquity(u.cat))
       add({fund:nm,u:u,kind:'steady',title:'Worst three years so far',text:nm+': its worst three-year stretch '+(since?since.trim():'on record')+' still returned '+m.roll3.min.toFixed(1)+'% a year, checked for every NAV date. That is history, not a floor.',by:'computed'});
     let pk=0; for(const p of m.series) if(p.v>pk) pk=p.v;
     const now=(m.latest.v/pk-1)*100;
     if(now<=-5&&sd<=10) add({fund:nm,u:u,kind:'down',v:now,title:'Below its high',text:nm+': currently '+Math.abs(now).toFixed(0)+'% below its highest NAV.',by:'computed'});
-    if(m.mdd<=-1) add({fund:nm,u:u,kind:'fall',v:m.mdd,title:'Worst fall',text:nm+': its worst fall '+(since?since.trim():'on record')+' was '+Math.abs(m.mdd).toFixed(0)+'%'+(m.recoveryDays?', and it took '+(m.recoveryDays<350?m.recoveryDays+' days':yrs(m.recoveryDays)+' years')+' to get back to the earlier high.':', and it has not yet got back to the earlier high.'),by:'computed'});
+    if(m.mdd<=-1) add({fund:nm,u:u,kind:'fall',v:m.mdd,title:'Worst fall',text:nm+': its worst fall '+(since?since.trim():sinceY(m).trim())+' was '+Math.abs(m.mdd).toFixed(0)+'%'+(m.recoveryDays?', and it took '+(m.recoveryDays<350?m.recoveryDays+' days':yrs(m.recoveryDays)+' years')+' to get back to the earlier high.':', and it has not yet got back to the earlier high.'),by:'computed'});
     if(m.years<3&&!since) add({fund:nm,u:u,kind:'short',title:'Short record',text:nm+': only '+m.years.toFixed(1)+' years of history, so it has not been through a full cycle.',by:'computed'});
-    if(u.cat==='ELSS') add({fund:nm,u:u,kind:'lock',title:'Three-year lock-in',text:nm+': every instalment is locked for three years from its own date.',by:'scheme rule'});
+    if(u.cat==='ELSS'&&!(d.flags||[]).some(f=>/lock/i.test(f.t))) add({fund:nm,u:u,kind:'lock',title:'Three-year lock-in',text:nm+': every instalment is locked for three years from its own date.',by:'scheme rule'});
   }
   const cat={}, amc={};
   items.forEach(it=>{(cat[it.u.cat]=cat[it.u.cat]||[]).push(it.u.n);(amc[it.u.amc]=amc[it.u.amc]||[]).push(it.u.n)});
@@ -201,41 +203,52 @@ async function buildFacts(items,onStep){
   /* shares are shown on screen only: local facts are never sent to the AI */
   const sh=PREP.items.every(i=>i.u)?shares(items):null;   /* a share is only true if every fund was counted */
   if(sh&&items.length>1){const k=sh.indexOf(Math.max.apply(null,sh)); if(sh[k]>=40) add({kind:'conc',local:true,title:'One fund is '+sh[k].toFixed(0)+'% of this list',u:items[k].u,text:items[k].u.n+' is '+sh[k].toFixed(0)+'% of the holdings pasted.',by:'computed'})}
+  const w=shares(items); F.forEach(f=>{const k=items.findIndex(i=>i.u===f.u); f.wt=w&&k>=0?w[k]:0});
   return F;
 }
 
 /* ---------- the written-rules brief: always available, no AI ---------- */
-const ORDER={red:0,break:1,conc:3,overlap:4,lag:5,amber:6,down:7,gap:8,short:9,fall:10,lock:11};
+const ORDER={red:0,break:0,weak:1,conc:2,overlap:4,lag:5,amber:6,down:7,gap:8,short:9,fall:10,lock:11};
 /* the other side of the page: one line per fund, starting with the funds just raised */
-const GOOD={good:0,top:1,lead:2,steady:3};
-const bestOf=(F,fund)=>F.filter(f=>f.fund===fund&&GOOD[f.kind]!==undefined).sort((a,b)=>GOOD[a.kind]-GOOD[b.kind])[0];
+const GOOD={top:0,lead:1,good:2,steady:3};
+/* a return earned by a manager who has left is not a strength of the fund today */
+const bestOf=(F,fund)=>{const left=F.some(f=>f.fund===fund&&!f.house&&f.kind==='red'&&f.w==='Key person'), rk=f=>GOOD[f.kind]+(left&&f.kind!=='good'?5:0);
+  return F.filter(f=>f.fund===fund&&GOOD[f.kind]!==undefined).sort((a,b)=>rk(a)-rk(b))[0]};
+const goodSay=(f,F)=>{const p=f.pair&&F.find(x=>x.id===f.pair); return {say:(f.brief||f.text)+(p?' Read with: '+p.title+'.':''),cites:[f.id].concat(p?[p.id]:[])}};
 function goodSide(F,first){
   const raised=first.flatMap(x=>x.cites).map(id=>(F.find(f=>f.id===id)||{}).fund), funds=[...new Set(raised.concat(F.map(f=>f.fund)))].filter(Boolean);
   const all=funds.map(n=>bestOf(F,n)).filter(Boolean), show=all.slice(0,Math.max(3,first.length));
-  return {show:show.map(f=>({say:f.brief||f.text,cites:[f.id]})),more:all.length-show.length,none:funds.filter(n=>!bestOf(F,n))};
+  return {show:show.map(f=>goodSay(f,F)),more:all.length-show.length,none:funds.filter(n=>!bestOf(F,n))};
 }
 /* an answer built only on bad news also carries the best thing on record for that fund */
 function bothSides(a,F){
   const c=a.cites.map(id=>F.find(f=>f.id===id)), n=c[0]&&c[0].fund; if(!n||c.some(f=>GOOD[f.kind]!==undefined||f.fund!==n)) return a;
-  /* a question about numbers is balanced with a number, not with an unrelated virtue */
-  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(about?F:F.filter(f=>f.kind!=='good'),n); if(!g||(g.house&&!c[0].house)||c.some(f=>f.kind==='break')) return a;
+  /* a question about conduct or people is never answered with returns, and a question about numbers is answered with numbers */
+  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(F.filter(f=>about?f.kind==='good':f.kind!=='good'),n); if(!g||(g.house&&!c[0].house)||c.some(f=>f.kind==='break')) return a;
   const t=c[0].house?(g.brief||g.text):(g.brief||g.text).replace(n+': ','').replace(/^ranked/,'it is ranked'); return {q:a.q,a:a.a+' On the other side: '+t,cites:a.cites.concat(g.id)};
 }
 const MUST=f=>f.kind==='break'||f.kind==='red';
+const tier=f=>ORDER[f.kind]+(!f.house?0:f.kind==='red'?(f.wt>=20?1.5:2.5):/ownership|key person|leadership/i.test(f.w)?.5:2.5);
 function rulesBrief(F){
-  const ranked=F.filter(f=>ORDER[f.kind]!==undefined).sort((a,b)=>(ORDER[a.kind]+(a.house?.5:0))-(ORDER[b.kind]+(b.house?.5:0)));   /* the fund itself before its house */
-  /* every red flag and every broken record, then others up to three, one per fund */
-  const first=[],used={};
-  for(const f of ranked){const k=f.fund||f.id, must=MUST(f), seen=used[k+(must?f.kind:'')]; if(seen||(!must&&(used[k]||first.length>=3))) continue; used[k]=used[k+f.kind]=1; first.push({say:f.brief||f.text,cites:[f.id]})}
+  const ranked=F.filter(f=>ORDER[f.kind]!==undefined).sort((a,b)=>tier(a)-tier(b)||b.wt-a.wt);   /* the fund itself before its house, then the larger holding */
+  /* every red flag, broken record and bottom-quarter fund, then others up to three, one entry per fund */
+  const first=[],at={};
+  for(const f of ranked){const k=f.fund||f.id, had=at[k];
+    if(had){if(f.kind==='weak'||(MUST(f)&&f.house)){if(had.cites.length<2){had.say+=' '+(f.house?f.brief:'It is also '+f.text.replace(f.fund+': ','')); had.cites.push(f.id)} else if(MUST(f)) first.push({say:f.brief||f.text,cites:[f.id]})} else if(MUST(f)) first.push({say:f.brief||f.text,cites:[f.id]}); continue}
+    if(!MUST(f)&&f.kind!=='weak'&&first.length>=3) continue;
+    first.push(at[k]={say:f.brief||f.text,cites:[f.id]})}
+  const raised=new Set(first.flatMap(x=>x.cites));
   const asks=[], get=k=>ranked.find(f=>f.kind===k);
   const red=get('red'),brk=get('break'),ov=F.find(f=>f.kind==='overlap'),lag=get('lag'),down=F.filter(f=>f.kind==='down').sort((a,b)=>a.v-b.v)[0],
     fall=F.filter(f=>f.kind==='fall').sort((a,b)=>a.v-b.v)[0];
+  const num=(k,n)=>F.find(f=>f.kind===k&&f.fund===n), tail=f=>f.text.replace(f.fund+': ','').trim(), Cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
   if(brk) asks.push({q:'What has my money in '+brk.fund+' actually done?',a:brk.text,cites:[brk.id]});
-  if(red) asks.push({q:'I read something about '+(red.house||red.fund)+'. Should I be worried?',a:red.brief||red.text,cites:[red.id]});
-  if(down) asks.push({q:'Why is '+down.fund+' still down?',a:down.text+(fall&&fall.fund===down.fund?' For context, '+fall.text.replace(fall.fund+': ','').trim():''),cites:[down.id].concat(fall&&fall.fund===down.fund?[fall.id]:[])});
+  /* the answer picks up where "Raise first" stopped */
+  if(red) asks.push({q:'I read something about '+(red.house||red.fund)+'. Should I be worried?',a:red.rest||red.brief||red.text,cites:[red.id]});
+  if(down){const g=num('ret',down.fund), fl=fall&&fall.fund===down.fund?fall:null; asks.push({q:'Why is '+down.fund+' still down?',a:down.text+(g&&g.v>0?' It has still returned '+tail(g):'')+(fl?' '+Cap(tail(fl)):''),cites:[down.id].concat(g&&g.v>0?[g.id]:[],fl?[fl.id]:[])})}
   if(lag) asks.push({q:'Is '+lag.fund+' doing its job?',a:lag.text,cites:[lag.id]});
-  if(ov) asks.push({q:'Do I need all of these funds?',a:ov.text,cites:[ov.id]});
-  if(fall&&asks.length<3) asks.push({q:'How bad could it get?',a:fall.text,cites:[fall.id]});
+  if(ov&&!raised.has(ov.id)) asks.push({q:'Do I need all of these funds?',a:ov.text,cites:[ov.id]});
+  if(fall&&asks.length<3&&!asks.some(a=>a.cites.indexOf(fall.id)>=0)) asks.push({q:'How bad could '+fall.fund+' get?',a:fall.text,cites:[fall.id]});
   return {first:first,asks:asks.slice(0,3).map(a=>bothSides(a,F)),good:goodSide(F,first)};
 }
 
@@ -257,7 +270,7 @@ function goodQuestion(q,cited,F){
 function checkAI(j,F){
   const base=rulesBrief(F), byId=id=>F.find(f=>f.id===id&&!f.local), say=f=>f.brief||f.text; let dropped=0;
   j=j&&typeof j==='object'?j:{};
-  const must=base.first.filter(x=>MUST(F.find(f=>f.id===x.cites[0]))), used=new Set(must.flatMap(x=>x.cites)), first=must.slice();
+  const must=base.first.filter(x=>x.cites.some(c=>{const f=F.find(f=>f.id===c); return MUST(f)||f.kind==='weak'})), used=new Set(must.flatMap(x=>x.cites)), first=must.slice();
   for(const id of Array.isArray(j.first)?j.first.slice(0,6):[]){
     const f=typeof id==='string'&&byId(id); if(!f||ORDER[f.kind]===undefined){dropped++;continue}
     if(used.has(id)||first.length>=Math.max(3,must.length+1)) continue; used.add(id); first.push({say:say(f),cites:[id]});
@@ -328,7 +341,7 @@ function renderPrep(){
   let h='<div class="wrap doc sheet"><h1>'+(done?'The call sheet':'Who are you calling next?')+'</h1>'+boxHTML(!P.items.length);
   if(P.items.length){
     const n=P.items.filter(i=>i.u).length, all=n===P.items.length, list='<div class="holds">'+P.items.map(holdHTML).join('')+'</div>';
-    h+=done&&all?'<details class="more read"><summary>'+n+' fund'+(n===1?'':'s')+' read. Check the list</summary><div class="inner">'+list+'</div></details>':'<h2 class="sec">'+(all?'Funds read':'One quick question'+(P.items.length-n>1?' or '+(P.items.length-n):''))+'</h2>'+list;
+    h+=done&&all?'<details class="more read"><summary>'+n+' fund'+(n===1?'':'s')+' read. Check the list</summary><div class="inner">'+list+'</div></details>':'<h2 class="sec">'+(all?'Funds read':(P.items.length-n===1?'One quick question':(P.items.length-n)+' quick questions'))+'</h2>'+list;
     if(P.state==='matched'&&n) h+='<div class="prow"><button class="pbtn" id="prun">'+(all?'Prepare the call':'Go ahead with '+n+' fund'+(n===1?'':'s'))+'</button></div>';
   }
   if(P.note) h+='<div class="note warn" role="alert">'+esc(P.note)+'</div>';
@@ -344,7 +357,7 @@ function renderPrep(){
     h+='<h2 class="big">Before you dial</h2><ul class="bl">'+(P.facts.some(f=>/^(Not|Due|Our)/.test(f.by))?'<li>Some points below are our reading, or are due a recheck. They say so. Confirm those with the fund house.</li>':'')+
       (function(){const g=P.items.filter(i=>i.u&&i.reg), miss=P.items.filter(i=>i.u&&!i.reg&&/\breg(ular)?\b/i.test(i.raw));
         return (g.length?'<li>'+esc(g.map(i=>i.u.n).join(', '))+': figures are for the regular plan, as written.</li>':'')+
-          (miss.length?'<li><b>No regular plan prices for '+esc(miss.map(i=>i.u.n).join(', '))+'.</b> The figures are for the direct plan, so the client earned less.</li>':'')+
+          (miss.length?'<li><b>Regular plan prices are not loaded here for '+esc(miss.map(i=>i.u.n).join(', '))+'.</b> The figures are for the direct plan, so the client earned less.</li>':'')+
           (g.length+miss.length<P.items.filter(i=>i.u).length?'<li>'+(g.length||miss.length?'The rest are':'Figures are')+' for direct plans. If the client is on a regular plan, write “Reg” after the fund.</li>':'')})()+
       
       (noDos.length?'<li>No written research on '+esc(noDos.join(', '))+' yet. Only the numbers were checked.</li>':'')+
@@ -390,7 +403,7 @@ renderHome=function(){
 (async()=>{
   const j=async p=>{try{const r=await fetch(p,{cache:'no-cache'}); return r.ok?await r.json():null}catch(e){return null}};
   const [,rk,w]=await Promise.all([boot(),j('data/ranks.json'),j('data/watch.json')]);
-  RANKS=rk&&rk.funds?rk:null; WATCH=w&&w.days?w:null; render();
+  RANKS=window.FL_RANKS=rk&&rk.funds?rk:null; WATCH=w&&w.days?w:null; render();
 })();
 window.renderPrep=renderPrep; window.CallPrep={state:PREP,read:readHoldings,check:checkAI};
 })();

@@ -88,8 +88,8 @@ async function main(){
   if(U.length<500&&process.env.ALLOW_PARTIAL!=='1') throw new Error('Too few funds. Not publishing.');
   save('funds.json',list);
 
-  /* regular plans of the funds people actually hold: active categories only, and only if still reporting */
-  const passive=/Other|ETF|Index|Target|Overnight|Fund of Funds|Retirement|Children|Historic/, regs=U.filter(u=>u.dossier?.flags||!passive.test(u.cat)).map(u=>E.regularOf(u)).filter(Boolean); console.log('regular plans',regs.length);
+  /* regular plans of the funds people actually hold: index funds included, ETFs and target maturity funds left out */
+  const noReg=/ETF|Target|Historic/, regs=U.filter(u=>u.dossier?.flags||!noReg.test(u.cat)).map(u=>E.regularOf(u)).filter(Boolean); console.log('regular plans',regs.length);
   const nav=await histories(U.concat(regs)); console.log('histories',nav.size,'of',U.length+regs.length);
   if(U.filter(u=>nav.has(u.code)).length<U.length*.5&&process.env.ALLOW_PARTIAL!=='1') throw new Error('Too few price histories. Not publishing.');
 
