@@ -24,11 +24,26 @@ const STOP=new Set(('fund funds direct regular growth plan option scheme mf sip 
  'client also about around approx rs inr worth invested she he they is with has got one more old new cap allocation monthly pm per month me hai ka ki ke aur mein').split(' '));
 function expand(s){let x=' '+normalise(String(s).replace(/&/g,' and '))+' '; for(const [re,to] of ALIAS) x=x.replace(re,to); return x.replace(/\b(\w+)(?: \1\b)+/g,'$1').replace(/\s+/g,' ').trim()}
 const UNIT={cr:1e7,crore:1e7,crores:1e7,l:1e5,lac:1e5,lacs:1e5,lakh:1e5,lakhs:1e5,k:1e3,thousand:1e3};
+/* Statements and apps write the plan in many ways: "Dir Growth", "Reg (G)", "Direct-Gr".
+   None of it says which fund it is, and nor do folio numbers, units or ISINs. */
+function dropPlan(s){
+  return String(s).replace(/\bIN[FE][0-9A-Z]{9}\b/gi,' ').replace(/\bfolio\b(?:\s*(?:no|number))?[\s.:#]*[\d\/ ]*\d/gi,' ')
+    .replace(/\b\d+(?:\.\d+)?\s*units?\b|\bunits?\s*[:\-]?\s*\d+(?:\.\d+)?|\bnav\b\s*[:\-]?\s*(?:₹|rs\.?)?\s*(?:\d+(?:\.\d+)?)?/gi,' ')
+    .replace(/\b(dir|direct|reg|regular)(?=(?:plan|gr|growth|g|idcw|div)\b)/gi,'$1 ')
+    .replace(/\(\s*(?:g|d|dg|rg|gr|dir|reg)\s*\)/gi,' ').replace(/[-–]\s*g\s*$/i,' ')
+    .replace(/\b(?:dir|direct|reg|regular|gr|grw?th|growth|cumulative|idcw|payout|re-?invest(?:ment)?|bonus)\b\.?/gi,' ')
+    .replace(/\bdiv(?:idend)?\b(?!\s*yield)/gi,' ');
+}
+const bareName=x=>normalise(x).replace(/\b(?:plan|option|scheme)\b/g,' ').replace(/\s+/g,' ').trim();
 function takeAmount(s){
   let amt=null,share=null;
   s=s.replace(/(\d+(?:\.\d+)?)\s*%/,(m,a)=>{share=+a;return ' '});
   s=s.replace(/(?:₹|\brs\.?|\binr)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr|lakhs?|lacs?|l|k|thousand)\b/i,(m,a,u)=>{amt=a*UNIT[u.toLowerCase()];return ' '});
-  if(amt===null) s=s.replace(/(?:₹|\brs\.?|\binr)\s*(\d+(?:\.\d+)?)|\b(\d{4,})(?:\.\d+)?\b/i,(m,a,b)=>{amt=+(a||b);return ' '});
+  if(amt===null) s=s.replace(/(?:₹|\brs\.?|\binr)\s*(\d+(?:\.\d+)?)/i,(m,a)=>{amt=+a;return ' '});
+  /* bare numbers: 2027 may be a maturity year, and a row of several (units, NAV, value) is not guessed at */
+  const bare=/\b(?!20[2-4]\d\b(?!\.))(?:\d{4,}(?:\.\d+)?|\d+\.\d+)\b/g, nums=s.match(bare)||[];
+  if(amt===null&&nums.length===1&&+nums[0]>=1000) amt=+nums[0];
+  s=s.replace(bare,' ');
   return {rest:s,amt:amt,share:share};
 }
 const words=x=>x.split(' ').filter(t=>t&&!STOP.has(t));
@@ -44,7 +59,7 @@ function pieces(seg){
   const at=[]; let m; while((m=re.exec(seg))){at.push(m.index+m[0].length); if(re.lastIndex===m.index) re.lastIndex++}
   if(at.length>1){
     const cuts=at.map((p,i)=>i?p:0), out=cuts.map((p,i)=>seg.slice(p,cuts[i+1]).trim());
-    if(out.every(x=>words(expand(takeAmount(x).rest)).length>1)) return out;
+    if(out.every(x=>words(expand(takeAmount(dropPlan(x)).rest)).length>1)) return out;
   }
   return [seg];
 }
@@ -55,16 +70,18 @@ function splitHoldings(t){
 /* a fund answers to its current name and to the older one the research was filed under */
 function coreKey(u){return u._ck||(u._ck=' '+expand(u.n)+' ')}
 function names(u){return u._nm||(u._nm=[...new Set(fullNames(u.n).concat(u.dossier?fullNames(u.dossier.n):[]).map(expand))])}
-const OLD=[['hdfc mid cap opportunities','hdfc mid cap'],['kotak emerging equity','kotak mid cap'],['hdfc top 100','hdfc large cap'],['hdfc top 200','hdfc large cap'],
+const OLD=[['aditya birla sun life frontline equity','aditya birla sun life large cap'],['canara robeco large cap equity','canara robeco large cap'],['hdfc mid cap opportunities','hdfc mid cap'],['kotak emerging equity','kotak mid cap'],['hdfc top 100','hdfc large cap'],['hdfc top 200','hdfc large cap'],
  ['canara robeco emerging equities','canara robeco large and mid cap'],['hdfc hybrid equity','hdfc aggressive hybrid'],['hdfc hybrid debt','hdfc conservative hybrid'],['kotak standard multi cap','kotak flexi cap'],['axis focused 25','axis focused'],['hdfc focused 30','hdfc focused']];
 /* Certain only when every telling word matches and the fund has no telling word left
    over. "Nifty 50" never takes "Nifty 500", and "Midcap" never takes "Large and Midcap".
    Anything less certain becomes a question. */
 function matchOne(line){
-  const a=takeAmount(line), ph=OLD.reduce((x,[o,n])=>x.replace(o,n),expand(a.rest)), out={raw:line,amt:a.amt,share:a.share,u:null,opts:[]};
+  const a=takeAmount(dropPlan(line)), ph=OLD.reduce((x,[o,n])=>x.replace(o,n),expand(a.rest)), out={raw:line,amt:a.amt,share:a.share,u:null,opts:[]};
   const toks=[...new Set(words(ph))]; if(!toks.length) return null;
   /* pasted exactly as the fund list writes it */
   const own=normalise(line), same=UNIVERSE.filter(u=>u.key===own||normalise(u.raw)===own); if(same.length===1){out.u=same[0]; return out}
+  /* the same, once plan wording and the amount are set aside */
+  const mine=bareName(a.rest), alike=mine.indexOf(' ')>0?UNIVERSE.filter(u=>(u._bn||(u._bn=bareName(dropPlan(u.n))))===mine):[]; if(alike.length===1){out.u=alike[0]; return out}
   const house=AMC_MATCH.find(([n,p])=>(' '+ph+' ').indexOf(' '+p.trim()+' ')>=0||(' '+ph).indexOf(' '+p.trim()+' ')>=0);
   const hp=house&&' '+(house[1]==='ppfas'?'parag parikh':house[1].trim())+' ';
   const soft=t=>t==='india'||t==='tax'||t==='saver'||(t==='index'&&/nifty|sensex|bse/.test(ph));
