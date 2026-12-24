@@ -27,7 +27,7 @@ async function pool(items,fn,n){let i=0; await Promise.all(Array.from({length:n}
 
 export function trim(all){
   const direct=all.filter(x=>/direct/i.test(x.schemeName)).length;
-  return {made:new Date().toISOString(),total:all.length,direct,rows:all.filter(x=>/growth/i.test(x.schemeName)).map(x=>[x.schemeCode,x.schemeName])};
+  return {made:new Date().toISOString(),total:all.length,direct,rows:all.filter(x=>/growth|cumulative/i.test(x.schemeName)).map(x=>[x.schemeCode,x.schemeName])};
 }
 /* what counts as news: thresholds are deliberately plain and few */
 export function eventsFor(u,m,prev,E){

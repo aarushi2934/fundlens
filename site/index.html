@@ -343,11 +343,11 @@ function inferCat(name){
 }
 /* strip plan/option noise so the displayed name is readable */
 /* ordinary words the feed writes in capitals */
-const SHOUT=/^(FUNDS?|PLAN|GROWTH|DEBT|BANDHAN|TERM|CAP|ADVANTAGE|INDEX|INDIA|BANK|BANKS|SHORT|HYBRID|BARODA|PARIBAS|SUNDARAM|GILT|EQUITY|LIQUID|OPPORTUNITIES|LARGE|MID|MULTI|SMALL|ARBITRAGE|CAPITAL|ASSET|ULTRA|CONSERVATIVE|INCOME|CANARA|ROBECO|SAVINGS|SAVER|TAX|LONG|OVERNIGHT|ALLOCATION|BANKING|BOND|BHARAT|PRUDENTIAL|PLUS|GOVERNMENT|SECURITIES|AGGRESSIVE|MIDCAP|FOCUSED|GOLD|SILVER|CREDIT|RISK|FINANCIAL|SERVICES|FLEXI|FLEXICAP|MULTICAP|MICRO|TATA|SENSEX|TOTAL|MARKET|THE|INFRASTRUCTURE|DYNAMIC|MEDIUM|LOW|DURATION|FLOATING|RATE|BALANCED|KOTAK|QUANTUM|QUANT|CORPORATE|HOUSING|MOMENTUM|QUALITY|VALUE|TRANSPORTATION|AND|LOGISTICS|INNOVATION|MANUFACTURING|HEALTHCARE|CONTRA|CONSUMPTION|TECHNOLOGY|AXIS|DIVIDEND|YIELD|NEXT|RETIREMENT|ENERGY|BAJAJ|FINSERV|ETHICAL|PASSIVE|TREASURY|ANGEL|ONE|NAVI|CHILDREN|INVESCO|SHRIRAM|NIFTY|NASDAQ|SPECIAL|BUSINESS|CYCLE)$/;
+const SHOUT=/^(FUNDS?|ADITYA|BIRLA|SUN|LIFE|BAL|BHAVISHYA|YOJNA|PLAN|GROWTH|DEBT|BANDHAN|TERM|CAP|ADVANTAGE|INDEX|INDIA|BANK|BANKS|SHORT|HYBRID|BARODA|PARIBAS|SUNDARAM|GILT|EQUITY|LIQUID|OPPORTUNITIES|LARGE|MID|MULTI|SMALL|ARBITRAGE|CAPITAL|ASSET|ULTRA|CONSERVATIVE|INCOME|CANARA|ROBECO|SAVINGS|SAVER|TAX|LONG|OVERNIGHT|ALLOCATION|BANKING|BOND|BHARAT|PRUDENTIAL|PLUS|GOVERNMENT|SECURITIES|AGGRESSIVE|MIDCAP|FOCUSED|GOLD|SILVER|CREDIT|RISK|FINANCIAL|SERVICES|FLEXI|FLEXICAP|MULTICAP|MICRO|TATA|SENSEX|TOTAL|MARKET|THE|INFRASTRUCTURE|DYNAMIC|MEDIUM|LOW|DURATION|FLOATING|RATE|BALANCED|KOTAK|QUANTUM|QUANT|CORPORATE|HOUSING|MOMENTUM|QUALITY|VALUE|TRANSPORTATION|AND|LOGISTICS|INNOVATION|MANUFACTURING|HEALTHCARE|CONTRA|CONSUMPTION|TECHNOLOGY|AXIS|DIVIDEND|YIELD|NEXT|RETIREMENT|ENERGY|BAJAJ|FINSERV|ETHICAL|PASSIVE|TREASURY|ANGEL|ONE|NAVI|CHILDREN|INVESCO|SHRIRAM|NIFTY|NASDAQ|SPECIAL|BUSINESS|CYCLE)$/;
 function cleanName(s){
   return s.replace(/\s*[-–—]?\s*(direct|regular)\s*plan.*$/i,'')
           .replace(/\s*[-–—]\s*growth.*$/i,'')
-          .replace(/\s*[-–—]\s*$/,'').replace(/\s{2,}/g,' ').trim().replace(/\b[A-Z]{3,}\b/g,w=>SHOUT.test(w)?w[0]+w.slice(1).toLowerCase():w);
+          .replace(/[\s.]*[-–—]?[\s.]*$/,'').replace(/\s{2,}/g,' ').trim().replace(/\b[A-Z]{3,}\b/g,w=>SHOUT.test(w)?w[0]+w.slice(1).toLowerCase():w);
 }
 /* The AMFI feed is an ARCHIVE, not a catalogue of what you can buy today.
    It carries every scheme ever registered, including hundreds of closed-ended
@@ -374,11 +374,11 @@ function fullNames(n){
 }
 /* the regular (distributor) plan of the same scheme, matched on the whole name */
 let REGMAP=null;
-function planKey(n){return normalise(n).replace(/\b(direct|regular|plan|growth|option|scheme|fund)\b/g,' ').replace(/\s+/g,' ').trim()}
+function planKey(n){return normalise(n).replace(/\b(direct|regular|plan|growth|cumulative|option|scheme|fund)\b/g,' ').replace(/\s+/g,' ').trim()}
 function regularOf(u){
   if(!MASTER||!u.raw) return null;
   if(!REGMAP||REGMAP.of!==MASTER){REGMAP={of:MASTER,m:{}};
-    for(const x of MASTER){const l=x.schemeName.toLowerCase(); if(l.indexOf('direct')>=0||l.indexOf('growth')<0||/idcw|dividend|bonus|payout|reinvest|segregated|institutional|retail/.test(l)) continue;
+    for(const x of MASTER){const l=x.schemeName.toLowerCase(); if(l.indexOf('direct')>=0||!/growth|cumulative/.test(l)||/idcw|dividend|bonus|payout|reinvest|segregated|institutional|retail/.test(l)) continue;
       const k=planKey(x.schemeName), had=REGMAP.m[k]; if(!had||(!/regular/i.test(had.n)&&/regular/.test(l))) REGMAP.m[k]={code:x.schemeCode,n:x.schemeName}}}
   return REGMAP.m[planKey(u.raw)]||null;
 }

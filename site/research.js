@@ -96,7 +96,7 @@ const FUNDS=[
    "s": "r",
    "w": "Key person",
    "t": "Third lead manager since December 2025",
-   "b": "Roshi Jain left, Chirag Setalvad held it for about eight weeks, and Amit Ganatra took over on 1 February 2026. Most of the three-year return shown was earned by someone who has left.",
+   "b": "Roshi Jain left, Chirag Setalvad held it for about eight weeks, and Amit Ganatra took over on 1 February 2026. Most of the three-year return was earned by someone who has left.",
    "e": "HDFC AMC notices, Dec 2025 and Feb 2026",
    "u": "https://www.valueresearchonline.com/stories/227607/fund-manager-changes-in-two-schemes-of-hdfc-mutual-fund/",
    "c": "2026-12-25"
@@ -423,7 +423,7 @@ const FUNDS=[
    "s": "r",
    "w": "Key person",
    "t": "Niket Shah no longer runs it",
-   "b": "He came off the fund on 21 January 2026. Most of the three-year return shown was earned with him in charge.",
+   "b": "He came off the fund on 21 January 2026. Most of the three-year return was earned with him in charge.",
    "e": "Motilal Oswal MF notice, Jan 2026",
    "u": "https://www.icicidirect.com/mutual-funds/news/mf/motilal-oswal-mutual-fund-announces-change-in-fund-manager-under-its-schemes/1666607",
    "c": "2026-12-25"
@@ -764,7 +764,7 @@ const FUNDS=[
    "s": "r",
    "w": "Key person",
    "t": "Third lead manager since December 2025",
-   "b": "Roshi Jain left, Gopal Agrawal held it for about eight weeks, and Amit Ganatra took over on 1 February 2026. Most of the three-year return shown was earned by someone who has left.",
+   "b": "Roshi Jain left, Gopal Agrawal held it for about eight weeks, and Amit Ganatra took over on 1 February 2026. Most of the three-year return was earned by someone who has left.",
    "e": "HDFC AMC notices, Dec 2025 and Feb 2026",
    "u": "https://www.valueresearchonline.com/stories/227607/fund-manager-changes-in-two-schemes-of-hdfc-mutual-fund/",
    "c": "2026-12-25"
@@ -880,7 +880,7 @@ const FUNDS=[
    "s": "r",
    "w": "Key person",
    "t": "Lead manager changed in December 2025",
-   "b": "Roshi Jain left and Amar Kalkundrikar took over on 8 December 2025. Most of the three-year return shown was earned by someone who has left.",
+   "b": "Roshi Jain left and Amar Kalkundrikar took over on 8 December 2025. Most of the three-year return was earned by someone who has left.",
    "e": "HDFC AMC notice, Dec 2025",
    "u": "https://files.hdfcfund.com/s3fs-public/2025-12/1325%20-%20Change%20in%20Fund%20Managers.pdf",
    "c": "2026-12-25"
@@ -1300,7 +1300,7 @@ const AMCS={
     "s": "r",
     "w": "Governance",
     "t": "Supreme Court upheld SEBI’s penalties",
-    "b": "In July 2026 it dismissed appeals by the AMC, its trustee and six executives over six fixed maturity plans that held Essel Group debt.",
+    "b": "In July 2026 the court dismissed appeals by the AMC, its trustee and six executives over six fixed maturity plans that held Essel Group debt. The refund of fees that SEBI had ordered was set aside in March 2026.",
     "e": "Supreme Court, July 2026",
     "u": "https://www.legaltaxguru.com/nilesh-shah-v-sebi-2026-insc-681",
     "c": "2026-12-25"
@@ -1345,7 +1345,7 @@ const AMCS={
    {
     "s": "r",
     "w": "Liquidity",
-    "t": "Closed six debt funds in April 2020",
+    "t": "Debt funds wound up in April 2020",
     "b": "Franklin Templeton closed six debt funds holding about ₹25,000 crore, and investors could not withdraw until the holdings matured or were sold.",
     "e": "April 2020",
     "u": "https://business-standard.com/amp/companies/news/sat-franklin-templeton-sebi-refund-order-six-debt-schemes-penalty-126122300447_1.html",
@@ -1590,7 +1590,7 @@ const AMCS={
     "s": "r",
     "w": "Governance",
     "t": "CBI chargesheet names the chief executive",
-    "b": "Dated 15 October 2026, it names Sundeep Sikka and a former head of fixed income as accused over Yes Bank bonds bought between 2016 and 2019, and has not been tested in court. In SEBI’s separate case, the AMC has paid ₹96.76 crore to settle and the order is still awaited. Neither is a finding of guilt.",
+    "b": "Dated 15 October 2026, it accuses Sundeep Sikka and a former head of fixed income of conspiracy, breach of trust, cheating and corruption offences, none of it tested in court. It covers Yes Bank bonds and Reliance Home Finance debentures bought in 2017. In SEBI’s separate case, the AMC has paid ₹96.76 crore to settle and the order is still awaited. Neither is a finding of guilt.",
     "e": "BW Businessworld, December 2026",
     "u": "https://www.businessworld.in/article/nippon-amc-case-sebi-settles-cbi-prosecutes-638751",
     "c": "2026-12-25"
