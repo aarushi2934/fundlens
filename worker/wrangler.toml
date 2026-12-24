@@ -1,0 +1,12 @@
+name = "fundlens-ai"
+main = "index.js"
+compatibility_date = "2026-12-01"
+[ai]
+binding = "AI"
+[vars]
+# Only these sites may use the writer. Separate several with commas.
+ORIGINS = "https://YOUR-GITHUB-NAME.github.io"
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }

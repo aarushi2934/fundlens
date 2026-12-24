@@ -1,0 +1,31 @@
+name: Nightly check and publish
+on:
+  push: { branches: [main], paths-ignore: ['worker/**', 'README.md'] }
+  schedule: [{ cron: '37 23 * * *' }]   # 5:07 am in India, after the day's NAVs are out
+  workflow_dispatch:
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: site, cancel-in-progress: false }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test
+      - name: Refresh the data
+        if: github.event_name != 'push' || hashFiles('site/data/funds.json') == ''
+        run: node scripts/nightly.mjs
+      - name: Save the data
+        run: |
+          git config user.name 'fundlens-nightly'
+          git config user.email 'actions@users.noreply.github.com'
+          git add site/data
+          git diff --cached --quiet || { git commit -m 'Nightly data'; git pull --rebase; git push; }
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: pages
+        uses: actions/deploy-pages@v4

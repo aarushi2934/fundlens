@@ -1,0 +1,25 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import {engine,trim,eventsFor} from '../scripts/nightly.mjs'; import w,{parse,textOf} from '../worker/index.js';
+const E=engine(), DAY=864e5;
+const rows=(n,fn,end=Date.now())=>Array.from({length:n},(_,i)=>{const d=new Date(end-i*DAY);return {date:[String(d.getUTCDate()).padStart(2,'0'),String(d.getUTCMonth()+1).padStart(2,'0'),d.getUTCFullYear()].join('-'),nav:String(fn(n-1-i))}});
+test('Quantum funds are not filed under Quant',()=>{
+  const U=E.build(['Quantum Value Fund - Direct Plan - Growth','Quant Small Cap Fund - Direct Plan - Growth'].map((n,i)=>({schemeCode:i+1,schemeName:n})));
+  assert.equal(U[0].amc,'Quantum'); assert.equal(U[1].amc,'Quant');
+});
+test('the trimmed list keeps growth plans and honest totals',()=>{
+  const t=trim([{schemeCode:1,schemeName:'A Direct Growth'},{schemeCode:2,schemeName:'A Direct IDCW'},{schemeCode:3,schemeName:'A Regular Growth'}]);
+  assert.equal(t.total,3); assert.equal(t.direct,2); assert.equal(t.rows.length,2);
+});
+test('a sharp fall is reported once',()=>{
+  const m=E.computeMetrics(rows(800,i=>i===799?90:100+i*.001)), u={n:'X',code:1,cat:'Flexi Cap'};
+  const ev=eventsFor(u,m,{t:m.series.at(-2).t,v:m.series.at(-2).v,mdd:0},E); assert.ok(ev.some(e=>e.kind==='move'));
+  assert.equal(eventsFor(u,m,{t:m.latest.t,v:90,mdd:m.mdd},E).length,0); assert.equal(eventsFor(u,m,undefined,E).length,0);
+});
+test('the worker reads each reply shape and refuses strangers',async()=>{
+  const ok='x {"first":[],"asks":[]} y';
+  for(const r of [ok,{response:ok},{response:{first:[],asks:[]}},{choices:[{message:{content:ok}}]},{output:[{type:'message',content:[{text:ok}]}]}]) assert.ok(parse(textOf(r)));
+  assert.equal(parse('no'),null);
+  const env={ORIGINS:'https://a.io',AI:{run:async()=>({response:ok})}}, rq=(o,b)=>new Request('https://w/brief',{method:'POST',headers:{origin:o},body:JSON.stringify(b)});
+  assert.equal((await w.fetch(rq('https://evil.io',{}),env)).status,403); assert.equal((await w.fetch(rq('https://a.io',{facts:[]}),env)).status,400);
+  assert.equal((await w.fetch(rq('https://a.io',{facts:[{id:'F1',kind:'red',text:'x'}]}),env)).status,200);
+});

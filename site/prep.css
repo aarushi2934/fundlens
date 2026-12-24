@@ -1,0 +1,42 @@
+.prepbox textarea{width:100%;min-height:104px;padding:12px 14px;font:15px/1.55 var(--sans);border:1px solid var(--line);
+  border-radius:9px;background:var(--panel);color:var(--ink);resize:vertical;outline:none}
+.prepbox textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.prow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.pbtn{font:600 14px var(--sans);padding:9px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);
+  color:var(--bg);cursor:pointer}
+.pbtn.q{background:none;color:var(--accent)}
+.pbtn:disabled{opacity:.55;cursor:default}
+.phint{font-size:12.5px;color:var(--muted)}
+.hold{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.hold .hn{flex:1 1 220px;font-weight:580;font-size:14.5px;line-height:1.4}
+.hold .hn small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+.hold .ha{font-family:var(--mono);font-size:13px;color:var(--ink2)}
+.hold select{flex:1 1 220px;max-width:100%;padding:8px 10px;font:14px var(--sans);border:1px solid var(--st-serious);border-radius:8px;
+  background:var(--panel);color:var(--ink)}
+.hold .hx{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;padding:2px 4px}
+.brief{counter-reset:b;list-style:none;margin:0;padding:0}
+.brief li{counter-increment:b;position:relative;padding:0 0 18px 34px}
+.brief li:before{content:counter(b);position:absolute;left:0;top:1px;font:600 15px var(--mono);color:var(--accent)}
+.brief .say{font-family:var(--serif);font-size:17px;line-height:1.6;color:var(--ink)}
+.brief .qq{font-weight:640;font-size:15px;margin-bottom:4px}
+.cite{font:12px var(--mono);color:var(--muted);margin-top:6px}
+.cite button{font:12px var(--mono);color:var(--accent);background:none;border:0;padding:0 8px 0 0;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px}
+.fx{border-top:1px solid var(--line2);padding:9px 0;font-size:14px;line-height:1.55;color:var(--ink2)}
+.fx.hit{background:var(--accent-soft)}
+.fx b{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:8px;font-weight:600}
+.watch{margin:0 0 30px;padding:0;list-style:none}
+.watch li{border-top:1px solid var(--line);padding:10px 0;font-size:14.5px;line-height:1.5}
+.watch li b{font-weight:640}
+@media print{header.top,.searchwrap,.list,.prepbox,.noprint{display:none!important}
+  .app,.main,.detail{display:block;height:auto;overflow:visible}}
+/* phones: one row of filters, and the fund list only while browsing */
+@media(max-width:820px){
+  header.top{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  header.top>*{flex:none} header.top .grow{display:none}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px} .chips .chip{flex:none}
+  .searchwrap{padding:10px 14px} #q{min-width:0;font-size:16px}
+  .prepbox textarea,.hold select{font-size:16px}
+  .list{display:none} body.browsing .list{display:block;max-height:46vh}
+  .wrap{padding-top:22px}
+}
