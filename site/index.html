@@ -6,7 +6,7 @@
 <title>FundLens — Mutual Fund Research Desk</title>
 <style>
 :root{
-  --bg:#f7f6f3; --panel:#fffefc; --ink:#1c1b18; --ink2:#3d3b36; --muted:#6d6a62; --faint:#9b978d;
+  --bg:#f7f6f3; --panel:#fffefc; --ink:#1c1b18; --ink2:#3d3b36; --muted:#6d6a62; --faint:#726e65;
   --line:#e4e2da; --line2:#efede6; --accent:#1f5680; --accent-soft:#eaf1f7;
   --red:#a32b25; --amber:#8a5a00; --green:#1d6b42;
   --surface-1:#fffefc; --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a;
@@ -18,7 +18,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#15140f; --panel:#1d1c17; --ink:#eeece4; --ink2:#d3d0c6; --muted:#a09c91; --faint:#6f6b61;
+    --bg:#15140f; --panel:#1d1c17; --ink:#eeece4; --ink2:#d3d0c6; --muted:#a09c91; --faint:#938e82;
     --line:#302e26; --line2:#26241e; --accent:#88bae2; --accent-soft:#1a2c3b;
     --red:#ea908a; --amber:#dcb05c; --green:#7ec79b;
     --surface-1:#1d1c17; --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
@@ -26,7 +26,7 @@
   }
 }
 :root[data-theme="dark"]{
-  --bg:#15140f; --panel:#1d1c17; --ink:#eeece4; --ink2:#d3d0c6; --muted:#a09c91; --faint:#6f6b61;
+  --bg:#15140f; --panel:#1d1c17; --ink:#eeece4; --ink2:#d3d0c6; --muted:#a09c91; --faint:#938e82;
   --line:#302e26; --line2:#26241e; --accent:#88bae2; --accent-soft:#1a2c3b;
   --red:#ea908a; --amber:#dcb05c; --green:#7ec79b;
   --surface-1:#1d1c17; --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70;
@@ -63,7 +63,7 @@ header.top{display:flex;align-items:center;gap:14px;padding:11px 20px;
 .chip{font-size:12px;padding:4px 10px;border-radius:16px;border:1px solid var(--line);
   color:var(--muted);cursor:pointer;background:none;font-family:var(--sans)}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 
 .main{display:flex;flex:1;min-height:0}
 .list{width:310px;min-width:270px;border-right:1px solid var(--line);overflow-y:auto;background:var(--panel)}
@@ -3173,7 +3173,7 @@ function renderData(){
   h+='<h2 class="sec">What is tracked, and what is not</h2><ul class="bl">'+
    '<li><b>Nothing about you is tracked.</b> There is no analytics, no telemetry, no cookie and no account.</li>'+
    '<li><b>What you paste into Call prep stays in your browser.</b> Fund names are matched and every number is computed '+
-   'on your device. Pressing &ldquo;Write it for me&rdquo; sends facts about the matched funds, and the names of those '+
+   'on your device. Pressing &ldquo;Sharpen with AI&rdquo; sends facts about the matched funds, and the names of those '+
    'funds, to an AI model. Your pasted text, rupee amounts and shares are never sent, and nothing is saved.</li>'+
    '<li><b>Prices come from this site</b>, saved from public AMFI data every night. Only if a saved copy is missing does '+
    'the page ask <code>api.mfapi.in</code> for that one fund.</li>'+
@@ -3362,9 +3362,9 @@ function seriesIntegrity(u,m){
   let frozenBest={n:0,from:null,to:null,v:null}, run=1;
   for(let i=1;i<s.length;i++){
     const gap=(s[i].t-s[i-1].t)/DAY;
-    if(gap>0&&gap<=5){
+    if(gap>0&&gap<=30){
       const ch=(s[i].v/s[i-1].v-1)*100;
-      if(Math.abs(ch)>jumpLimit) jumps.push({t:s[i].t,pct:ch,from:s[i-1].v,to:s[i].v,prevT:s[i-1].t});
+      if(Math.abs(ch)>jumpLimit*(gap>5?1.5:1)) jumps.push({t:s[i].t,pct:ch,from:s[i-1].v,to:s[i].v,prevT:s[i-1].t});
     }
     if(s[i].v===s[i-1].v){
       run++;
@@ -3374,6 +3374,17 @@ function seriesIntegrity(u,m){
   const frozen=frozenBest.n>=20?frozenBest:null;
   return {jumps:jumps,frozen:frozen,ok:!jumps.length&&!frozen,
     badYears:jumps.map(j=>new Date(j.t).getUTCFullYear())};
+}
+/* the most recent point where the record stops being a return series, if any */
+function lastBreak(u,m){
+  const g=seriesIntegrity(u,m); if(g.ok) return null;
+  const j=g.jumps[g.jumps.length-1], z=g.frozen;
+  if(j&&(!z||j.t>=z.to)) return {t:j.t,text:'the NAV moved '+j.pct.toFixed(0)+'% between two reports, on '+fmtDate(j.t)};
+  return {t:z.to,text:'the NAV did not move for '+z.n+' reported days, from '+fmtDate(z.from)+' to '+fmtDate(z.to)};
+}
+function computeMetricsFrom(m,t){
+  const rows=m.series.filter(p=>p.t>=t).map(p=>{const d=new Date(p.t);return {date:d.getUTCDate()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCFullYear(),nav:p.v}}).reverse();
+  return computeMetrics(rows)||m;
 }
 function integrityNote(u,m){
   const g=seriesIntegrity(u,m);

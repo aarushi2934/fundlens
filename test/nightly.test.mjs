@@ -40,3 +40,11 @@ test('research sits on the exact fund, never on a lookalike',()=>{
   assert.equal(by(136464).dossier,undefined); assert.equal(by(147704).dossier,undefined);
   assert.equal(by(127042).dossier.n,'Motilal Oswal Midcap Fund');
 });
+test('bad prices are refused, corrections accepted',()=>{
+  const p=pack(rows(50,()=>100)), d=lastDay(p);
+  assert.ok(!append(p,d+1,.01)); assert.ok(append(p,d+1,101)); assert.ok(append(p,d+1,102)); assert.equal(rowsOf(p)[0].nav,102); assert.ok(!append(p,d+1,1));
+});
+test('an old break does not hide recent figures',()=>{
+  const m=E.computeMetrics(rows(2500,i=>(i<200?1:100)*(100+i*.01))), b=E.lastBreak({cat:'Liquid'},m);
+  assert.ok(b&&(m.latest.t-b.t)/DAY>2000);
+});
