@@ -142,7 +142,7 @@ async function buildFacts(items,onStep){
     (d.flags||[]).filter(f=>f.s==='r'||f.s==='a').slice(0,3).forEach(f=>add({w:f.w,rest:rest(f),fund:nm,u:u,kind:f.s==='r'?'red':'amber',
       title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?src:'',by:standing(f)}));
     /* the good is held to the same standard as the bad: research with a source, or a number past the same cut-off */
-    (d.flags||[]).filter(f=>f.s==='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:'good',
+    (d.flags||[]).filter(f=>f.s==='g').slice(0,3).forEach(f=>add({w:f.w,rest:rest(f),fund:nm,u:u,kind:'good',
       title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:f.c?f.u:f.e?src:'',by:standing(f)}));
     /* the fund house, once per house, on the first fund it applies to. A manager leaving
        says nothing about an index, gold or debt fund. A strength of the house is only
