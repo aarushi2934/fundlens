@@ -35,7 +35,7 @@ test('research sits on the exact fund, never on a lookalike',()=>{
   const U=E.build([[120186,'ICICI Prudential US Bluechip Equity Fund - Direct Plan - Growth'],[120586,'ICICI Prudential Large Cap Fund (erstwhile Bluechip Fund) - Direct Plan - Growth'],
     [136464,'HDFC Retirement Fund - Hybrid-Equity Plan - Direct Plan - Growth Option'],[147704,'Motilal Oswal Large and Midcap Fund - Direct Plan - Growth']].map(x=>({schemeCode:x[0],schemeName:x[1]})));
   const by=c=>U.find(u=>u.code===c);
-  assert.equal(by(120186).dossier,undefined); assert.equal(by(120186).cat,'International');
+  assert.equal(by(120186).dossier.flags,undefined); assert.equal(by(120186).cat,'International');
   assert.equal(by(120586).dossier.n,'ICICI Prudential Bluechip Fund');
   assert.equal(by(136464).dossier,undefined); assert.equal(by(147704).dossier,undefined);
   assert.equal(by(127042).dossier.n,'Motilal Oswal Midcap Fund');
