@@ -11,11 +11,11 @@ const read=f=>{try{return JSON.parse(fs.readFileSync(new URL(f,data),'utf8'))}ca
 const save=(f,j)=>fs.writeFileSync(new URL(f,data),JSON.stringify(j));
 
 export function engine(){
-  const h=fs.readFileSync(new URL('index.html',root),'utf8');
-  const a=h.indexOf('function f(q,n'), b=h.indexOf('/* ============================================================\n   FETCHING');
+  const h=fs.readFileSync(new URL('index.html',root),'utf8'), research=fs.readFileSync(new URL('research.js',root),'utf8');
+  const a=h.indexOf('const API='), b=h.indexOf('/* ============================================================\n   FETCHING');
   const c=h.indexOf('function isDebtCat('), k=h.indexOf('function fmtDate('), d=h.indexOf('function seriesIntegrity('), e=h.indexOf('function integrityNote(');
-  return new Function(h.slice(a,b)+'\n'+h.slice(c,h.indexOf('\n',c))+'\n'+h.slice(k,h.indexOf('\n',k))+'\n'+h.slice(d,e)+
-    '\nreturn {computeMetrics,seriesIntegrity,lastBreak,isDebtCat,build(m){MASTER=m;return buildUniverse()}}')();
+  return new Function(research+'\n'+h.slice(a,b)+'\n'+h.slice(c,h.indexOf('\n',c))+'\n'+h.slice(k,h.indexOf('\n',k))+'\n'+h.slice(d,e)+
+    '\nreturn {computeMetrics,seriesIntegrity,lastBreak,isDebtCat,regularOf,build(m){MASTER=m;return buildUniverse()}}')();
 }
 async function get(path,tries=4){
   for(let i=0;;i++){
@@ -88,8 +88,10 @@ async function main(){
   if(U.length<500&&process.env.ALLOW_PARTIAL!=='1') throw new Error('Too few funds. Not publishing.');
   save('funds.json',list);
 
-  const nav=await histories(U); console.log('histories',nav.size,'of',U.length);
-  if(nav.size<U.length*.5&&process.env.ALLOW_PARTIAL!=='1') throw new Error('Too few price histories. Not publishing.');
+  /* regular plans of the funds people actually hold: active categories only, and only if still reporting */
+  const passive=/Other|ETF|Index|Target|Overnight|Fund of Funds|Retirement|Children|Historic/, regs=U.filter(u=>u.dossier?.flags||!passive.test(u.cat)).map(u=>E.regularOf(u)).filter(Boolean); console.log('regular plans',regs.length);
+  const nav=await histories(U.concat(regs)); console.log('histories',nav.size,'of',U.length+regs.length);
+  if(U.filter(u=>nav.has(u.code)).length<U.length*.5&&process.env.ALLOW_PARTIAL!=='1') throw new Error('Too few price histories. Not publishing.');
 
   const watch=read('watch.json')||{last:{},days:[]}, mine=U.filter(u=>u.dossier?.flags), day={ran:new Date().toISOString(),total:mine.length,checked:0,events:[]};
   if(!Object.keys(watch.last).length) day.first=true;
