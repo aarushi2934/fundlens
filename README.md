@@ -1,5 +1,7 @@
 # FundLens
 
+**Open it:** https://aarushi2934.github.io/fundlens/
+
 A research desk for Indian mutual funds. It checks whether a fund's record can be trusted before it shows a single return.
 
 **Call prep.** Paste what a client holds, as messily as they sent it. FundLens matches the funds, runs the numbers and gives a one-page brief: what to raise first, what they may ask, and the fact behind every line.

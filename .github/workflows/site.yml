@@ -1,6 +1,6 @@
 name: Nightly check and publish
 on:
-  push: { branches: [main], paths-ignore: ['worker/**', 'README.md'] }
+  push: { branches: [main], paths-ignore: ['worker/**'] }
   schedule: [{ cron: '37 23 * * *' }]   # 5:07 am in India, after the day's NAVs are out
   workflow_dispatch:
 permissions: { contents: write, pages: write, id-token: write }
