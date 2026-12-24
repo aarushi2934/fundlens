@@ -5,7 +5,7 @@ compatibility_date = "2026-12-01"
 binding = "AI"
 [vars]
 # Only these sites may use the writer. Separate several with commas.
-ORIGINS = "https://YOUR-GITHUB-NAME.github.io"
+ORIGINS = "https://aarushi2934.github.io"
 [[ratelimits]]
 name = "LIMIT"
 namespace_id = "1001"
