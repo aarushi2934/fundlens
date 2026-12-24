@@ -2276,14 +2276,30 @@ async function loadSavedList(){
     const j=await r.json(); return j.rows&&j.rows.length>500?j:null;
   }catch(e){return null}
 }
+/* no saved copy: ask the live feed for the list in small pages, not one big file */
+async function loadLiveList(){
+  const SIZE=1000, all=[]; let end=false;
+  const page=async off=>{for(let k=0;;k++){try{const r=await fetch(API+'/mf?limit='+SIZE+'&offset='+off); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json()}catch(e){if(k>=2) throw e}}};
+  for(let off=0;!end&&off<100000;off+=SIZE*6){
+    const got=await Promise.all([0,1,2,3,4,5].map(i=>page(off+i*SIZE)));
+    if(got[0].length>SIZE) return got[0];          /* feed ignored paging and sent everything */
+    /* the feed may cap a page below what was asked: then step by what it gives */
+    if(off===0&&got[0].length<SIZE&&got[1].length){
+      const n=got[0].length; all.push.apply(all,got[0]);
+      for(let o=n;o<100000;o+=n*6){const g=await Promise.all([0,1,2,3,4,5].map(i=>page(o+i*n))); g.forEach(x=>all.push.apply(all,x)); if(g.some(x=>x.length<n)) break}
+      break;
+    }
+    for(const g of got){all.push.apply(all,g); if(g.length<SIZE) end=true}
+  }
+  if(all.length<500) throw new Error('list too short');
+  return all;
+}
 async function boot(){
   try{
     const saved=await loadSavedList();
     if(saved) MASTER=saved.rows.map(x=>({schemeCode:x[0],schemeName:x[1]}));
     else{
-      const r=await fetch(API+'/mf');
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      MASTER=await r.json();
+      MASTER=await loadLiveList();
     }
     UNIVERSE=buildUniverse(); ONLINE=true;
     if(saved){FUNNEL.total=saved.total; FUNNEL.direct=saved.direct; LIST_DATE=saved.made}
