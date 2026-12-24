@@ -17,7 +17,7 @@ const ALIAS=[[/\bppfas\b|\bparag\b(?! parikh)|\bpp(?= flexi)/g,'parag parikh'],[
  [/\bfranklin\b(?! india)/g,'franklin india'],[/\bbaf\b/g,'balanced advantage'],[/\b(nifty|bse|midcap|smallcap)(\d)/g,'$1 $2'],
  [/\bemerging blue ?chip\b/g,'large and mid cap'],[/\blarge ?(?:and )?mid ?cap\b/g,'large and mid cap'],
  [/\bflexi ?(cap)?\b/g,'flexi cap'],[/\bmid ?cap\b/g,'mid cap'],[/\bsmall ?cap\b/g,'small cap'],[/\blarge ?cap\b/g,'large cap'],[/\bmulti ?cap\b/g,'multi cap'],
- [/\bblue ?chip\b/g,'large cap'],[/\belss\b|\btax ?saver\b|\blong term equity\b/g,'elss'],[/\bn50\b/g,'nifty 50'],[/\bfocussed\b/g,'focused'],
+ [/\bblue ?chip\b/g,'large cap'],[/\belss\b|\btax ?saver\b|\blong term equity\b/g,'elss'],[/\bn50\b/g,'nifty 50'],[/\bfocussed\b/g,'focused'],[/\bshort term debt\b/g,'short term'],
  [/\bsmallcap\b/g,'small cap'],[/\bfund of funds?\b/g,'fof'],[/\bnasdaq\b(?! 100)/g,'nasdaq 100']];
 /* words that carry no information about which fund it is */
 const STOP=new Set(('fund funds direct regular growth plan option scheme mf sip lumpsum the some a an and has have holds of in his her my their mera meri mere '+
@@ -69,7 +69,7 @@ function splitHoldings(t){
 }
 /* a fund answers to its current name and to the older one the research was filed under */
 function coreKey(u){return u._ck||(u._ck=' '+expand(u.n)+' ')}
-function names(u){return u._nm||(u._nm=[...new Set(fullNames(u.n).concat(u.dossier?fullNames(u.dossier.n):[]).map(expand))])}
+function names(u){return u._nm||(u._nm=[...new Set(fullNames(u.n).concat(u.dossier?fullNames(u.dossier.n):[]).concat(u.n).map(expand))])}
 const OLD=[['aditya birla sun life frontline equity','aditya birla sun life large cap'],['canara robeco large cap equity','canara robeco large cap'],['hdfc mid cap opportunities','hdfc mid cap'],['kotak emerging equity','kotak mid cap'],['hdfc top 100','hdfc large cap'],['hdfc top 200','hdfc large cap'],
  ['canara robeco emerging equities','canara robeco large and mid cap'],['hdfc hybrid equity','hdfc aggressive hybrid'],['hdfc hybrid debt','hdfc conservative hybrid'],['kotak standard multi cap','kotak flexi cap'],['axis focused 25','axis focused'],['hdfc focused 30','hdfc focused']];
 /* Certain only when every telling word matches and the fund has no telling word left
@@ -113,6 +113,17 @@ function shares(items){
 }
 
 /* ---------- facts: every sentence here is computed or hand-researched ---------- */
+/* the whole before the parts: what the pasted money is actually in */
+const BUCKET=c=>/^(Liquid|Overnight|Money Market|Ultra Short|Arbitrage)/.test(c)?'cash-like':/^(Commodity)/.test(c)?'gold and silver':/^International/.test(c)?'overseas equity':
+  /^(Aggressive|Balanced|Multi Asset|Conservative|Equity Savings|Retirement|Children)/.test(c)?'hybrid':isDebtCat(c)?'debt':/^(Fund of Funds|ETF|Other|Index — Other)/.test(c)?'not classified':'Indian equity';
+function mixOf(items){
+  const ok=items.filter(i=>i.u), left=items.filter(i=>!i.u); if(!ok.length) return null;
+  const sh=shares(ok), by={}, cats={}; ok.forEach((it,i)=>{const w=sh?sh[i]:100/ok.length, k=/gold|silver/i.test(it.u.n)?'gold and silver':BUCKET(it.u.cat); by[k]=(by[k]||0)+w; cats[it.u.cat]=(cats[it.u.cat]||0)+w});
+  const list=o=>Object.keys(o).sort((a,b)=>o[b]-o[a]), t=list(by), top=list(cats)[0];
+  let say=sh?t.map(k=>Math.round(by[k])+'% '+k).join(', ')+'.':ok.length+' funds: '+t.map(k=>Math.round(by[k]/100*ok.length)+' '+k).join(', ')+'. Add amounts to see the split of money.';
+  if(ok.length>1&&cats[top]>=60) say+=' '+(cats[top]>99.5?'All of it is':Math.round(cats[top])+(sh?'% of the money is':'% of the funds are'))+' '+top+'.';
+  return {say:say,left:left.map(i=>i.raw)};
+}
 const RUN_BY_A_MANAGER=/^(Flexi|Large|Mid|Small|Multi|Focused|Value|ELSS|Dividend|Sectoral|Thematic|Aggressive|Balanced|Equity)/;
 const HAS_INDEX=/^(Flexi Cap|Large Cap|Large & Mid Cap|Mid Cap|Small Cap|Multi Cap|Focused|Value|ELSS|Dividend Yield)$/;
 async function buildFacts(items,onStep){
@@ -124,7 +135,7 @@ async function buildFacts(items,onStep){
   for(let i=0;i<items.length;i++){
     const u=items[i].u, nm=u.n, d=u.dossier||{}; let m=ms[i];
     const src=((d.src||[])[0]||[])[1];
-    (d.flags||[]).filter(f=>f.s!=='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:f.s==='r'?'red':'amber',
+    (d.flags||[]).filter(f=>f.s==='r'||f.s==='a').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:f.s==='r'?'red':'amber',
       title:plain(f.t),brief:nm+': '+plain(f.t)+'. '+firstLine(f.b),text:nm+': '+plain(f.t)+'. '+plain(f.b)+(f.e?' ('+plain(f.e)+')':''),src:src,by:'your research'}));
     /* the good is held to the same standard as the bad: research with a source, or a number past the same cut-off */
     (d.flags||[]).filter(f=>f.s==='g').slice(0,3).forEach(f=>add({fund:nm,u:u,kind:'good',
@@ -157,16 +168,16 @@ async function buildFacts(items,onStep){
     if(sd>10) add({fund:nm,u:u,kind:'gap',title:'NAV is '+sd+' days old',text:nm+': the latest NAV here is from '+fmtDate(m.latest.t)+', '+sd+' days ago. Check today’s NAV before quoting anything.',by:'computed'});
     const base=m.r3!==null?['three years',m.r3]:m.r1!==null?['one year',m.r1]:null;
     if(base) add({fund:nm,u:u,kind:'ret',title:'Returns',text:nm+': '+base[1].toFixed(1)+'% a year over '+base[0]+', NAV as of '+fmtDate(m.latest.t)+'.',by:'computed'});
+    const rk=RANKS&&RANKS.funds[u.code], half=!rk||rk[0]/rk[1]<=.5;   /* beating an index is no praise for a fund in the bottom half of its own category */
     if(HAS_INDEX.test(u.cat)){
       const b=u.cat==='Small Cap'?small:u.cat==='Mid Cap'?mid:large;
       if(b&&b.u!==u&&m.r3!==null&&b.m.r3!==null&&Math.abs(b.m.latest.t-m.latest.t)<=7*DAY){const x=+m.r3.toFixed(1)-+b.m.r3.toFixed(1), pair=' ('+m.r3.toFixed(1)+'% against '+b.m.r3.toFixed(1)+'%).';
         if(Math.abs(x)<.5) add({fund:nm,u:u,kind:'level',title:'Level with an index fund',text:nm+': about level with '+b.u.n+' over three years'+pair,by:'computed'});
-        else add({fund:nm,u:u,kind:x<-1?'lag':x>1?'lead':'level',title:(x<0?'Behind':'Ahead of')+' an index fund',text:nm+': '+Math.abs(x).toFixed(1)+' points a year '+(x<0?'behind':'ahead of')+' '+b.u.n+' over three years'+pair,by:'computed'})}
+        else add({fund:nm,u:u,kind:x<-1?'lag':x>1&&half?'lead':'level',title:(x<0?'Behind':'Ahead of')+' an index fund',text:nm+': '+Math.abs(x).toFixed(1)+' points a year '+(x<0?'behind':'ahead of')+' '+b.u.n+' over three years'+pair,by:'computed'})}
     }
-    const rk=RANKS&&RANKS.funds[u.code];
     if(rk) add({fund:nm,u:u,kind:rk[0]/rk[1]>.75?'lag':rk[0]/rk[1]<=.25?'top':'rank',title:'Category rank',text:nm+': ranked '+rk[0]+' of '+rk[1]+' '+u.cat+' funds on three-year return, as of '+fmtDate(Date.parse(RANKS.made))+'.',by:'computed'});
-    if(m.roll3&&m.roll3.neg===0&&m.roll3.n>40&&!/^(Liquid|Overnight|Money Market|Arbitrage)/.test(u.cat))
-      add({fund:nm,u:u,kind:'steady',title:'No losing three-year stretch',text:nm+': no three-year holding period '+(since?since.trim():'on record')+' has lost money, across '+m.roll3.n+' tested.',by:'computed'});
+    if(m.roll3&&m.roll3.min>0&&m.roll3.years>5&&isEquity(u.cat))
+      add({fund:nm,u:u,kind:'steady',title:'Worst three years so far',text:nm+': its worst three-year stretch '+(since?since.trim():'on record')+' still returned '+m.roll3.min.toFixed(1)+'% a year, checked for every NAV date. That is history, not a floor.',by:'computed'});
     let pk=0; for(const p of m.series) if(p.v>pk) pk=p.v;
     const now=(m.latest.v/pk-1)*100;
     if(now<=-5&&sd<=10) add({fund:nm,u:u,kind:'down',v:now,title:'Below its high',text:nm+': currently '+Math.abs(now).toFixed(0)+'% below its highest NAV.',by:'computed'});
@@ -182,10 +193,10 @@ async function buildFacts(items,onStep){
     const o=overlapOf(ms[i],ms[j],null,null); if(o&&o.corr>=.93&&(!best||o.corr>best.c)) best={c:o.corr,a:items[i].u,b:items[j].u};
   }
   if(best) add({kind:'overlap',title:'Two funds moving together',u:best.a,text:best.a.n+' and '+best.b.n+' have moved almost in step, with a correlation of '+best.c.toFixed(2)+' in weekly returns over up to three years. Holding both adds less variety than it looks.',by:'computed'});
-  for(const c in cat) if(cat[c].length>1) add({kind:'overlap',title:cat[c].length+' funds in one category',text:cat[c].join(' and ')+' are all '+c+' funds.',by:'computed'});
+  for(const c in cat) if(cat[c].length>1) add({kind:'overlap',title:cat[c].length+' funds in one category',text:cat[c].slice(0,-1).join(', ')+' and '+cat[c][cat[c].length-1]+' are all '+c+' funds.',by:'computed'});
   for(const a in amc) if(amc[a].length>2) add({kind:'conc',title:amc[a].length+' funds from one house',text:amc[a].length+' of the '+items.length+' funds are run by '+a+'.',by:'computed'});
   /* shares are shown on screen only: local facts are never sent to the AI */
-  const sh=shares(items);
+  const sh=PREP.items.every(i=>i.u)?shares(items):null;   /* a share is only true if every fund was counted */
   if(sh&&items.length>1){const k=sh.indexOf(Math.max.apply(null,sh)); if(sh[k]>=40) add({kind:'conc',local:true,title:'One fund is '+sh[k].toFixed(0)+'% of this list',u:items[k].u,text:items[k].u.n+' is '+sh[k].toFixed(0)+'% of the holdings pasted.',by:'computed'})}
   return F;
 }
@@ -204,12 +215,12 @@ function goodSide(F,first){
 function bothSides(a,F){
   const c=a.cites.map(id=>F.find(f=>f.id===id)), n=c[0]&&c[0].fund; if(!n||c.some(f=>GOOD[f.kind]!==undefined||f.fund!==n)) return a;
   /* a question about numbers is balanced with a number, not with an unrelated virtue */
-  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(about?F:F.filter(f=>f.kind!=='good'),n); if(!g||c.some(f=>f.kind==='break')) return a;
-  const t=c[0].house?(g.brief||g.text):(g.brief||g.text).replace(n+': ','').replace(/^(ranked|no three)/,'it is $1').replace('it is no three','no three'); return {q:a.q,a:a.a+' On the other side: '+t,cites:a.cites.concat(g.id)};
+  const about=c.some(f=>MUST(f)||f.kind==='amber'), g=bestOf(about?F:F.filter(f=>f.kind!=='good'),n); if(!g||(g.house&&!c[0].house)||c.some(f=>f.kind==='break')) return a;
+  const t=c[0].house?(g.brief||g.text):(g.brief||g.text).replace(n+': ','').replace(/^ranked/,'it is ranked'); return {q:a.q,a:a.a+' On the other side: '+t,cites:a.cites.concat(g.id)};
 }
 const MUST=f=>f.kind==='break'||f.kind==='red';
 function rulesBrief(F){
-  const ranked=F.filter(f=>ORDER[f.kind]!==undefined).sort((a,b)=>ORDER[a.kind]-ORDER[b.kind]);
+  const ranked=F.filter(f=>ORDER[f.kind]!==undefined).sort((a,b)=>(ORDER[a.kind]+(a.house?.5:0))-(ORDER[b.kind]+(b.house?.5:0)));   /* the fund itself before its house */
   /* every red flag and every broken record, then others up to three, one per fund */
   const first=[],used={};
   for(const f of ranked){const k=f.fund||f.id, must=MUST(f), seen=used[k+(must?f.kind:'')]; if(seen||(!must&&(used[k]||first.length>=3))) continue; used[k]=used[k+f.kind]=1; first.push({say:f.brief||f.text,cites:[f.id]})}
@@ -310,6 +321,8 @@ function renderPrep(){
   if(P.note) h+='<div class="note" style="margin-top:18px;border-left:3px solid var(--red)" role="alert">'+esc(P.note)+'</div>';
   if(P.msg) h+='<div class="note" style="margin-top:18px" id="pstep" role="status">'+esc(P.msg)+'</div>';
   if(b&&(P.state==='done'||P.state==='writing')){
+    const mx=mixOf(P.items);
+    if(mx) h+='<h2 class="sec">The whole picture</h2><div class="prose" style="color:var(--ink)">'+esc(mx.say.charAt(0).toUpperCase()+mx.say.slice(1))+'</div>'+(mx.left.length?'<div class="note" style="margin-top:10px;border-left:3px solid var(--red)">Not counted anywhere below: '+esc(mx.left.join(', '))+'.</div>':'');
     h+='<h2 class="sec" id="raise" tabindex="-1" style="outline:none">Raise first</h2>'+(b.first.length?'<ol class="brief">'+b.first.map(x=>'<li><div class="say">'+esc(x.say)+'</div>'+citeHTML(x.cites)+'</li>').join('')+'</ol>'
         :'<div class="note">Nothing in the numbers or the research needs raising. That is worth telling the client too.</div>');
     const g=b.good, noneSay=g.none.length?'Nothing stood out in favour of '+g.none.join(', ')+' in what was checked.':'';
@@ -326,9 +339,10 @@ function renderPrep(){
       (P.facts.some(f=>f.by==='your research')?'<li>Manager and regulatory points come from written research. Confirm they are still current with the fund house.</li>':'')+
       (noDos.length?'<li>No written research yet on '+esc(noDos.join(', '))+'. Only the numbers were checked.</li>':'')+
       (houseOnly.length?'<li>For '+esc(houseOnly.join(', '))+', the fund house has been researched but the fund itself has not.</li>':'')+
-      '<li>All figures are for direct plans. A client on a regular plan has earned less.</li></ul>'+
+      (P.items.some(i=>/\breg(ular)?\b/i.test(i.raw))?'<li><b>At least one holding is a regular plan.</b> Its returns are lower than the direct plan figures here, so do not quote them as theirs.</li>':'<li>All figures are for direct plans. A client on a regular plan has earned less.</li>')+
+      '<li>Before suggesting any change, ask when they bought, what the money is for and when they need it. Holding period decides exit load and tax.</li></ul>'+
       '<h2 class="sec">The facts</h2>'+P.facts.map(f=>'<div class="fx" id="fx-'+f.id+'"><b>'+f.id+'</b>'+esc(f.text)+' <span class="phint">'+esc(f.by)+(f.src?', <a href="'+esc(f.src)+'" target="_blank" rel="noopener">source</a>':'')+'</span></div>').join('')+
-      '<div class="note" style="margin-top:22px">Talking points for a conversation, not a recommendation to buy or sell.</div>';
+      '<div class="note" style="margin-top:22px">Internal notes for the consultant, not a recommendation to buy or sell. Past performance may or may not be sustained.</div>';
   }
   el.innerHTML=h+'</div>'; el.scrollTop=keep; wireBox(el);
   el.querySelectorAll('select[data-i]').forEach(s=>s.onchange=()=>{const it=P.items[+s.dataset.i]; if(s.value!==''){it.u=it.opts[+s.value]; P.brief=P.ai=null; P.state='matched'; P.items.every(i=>i.u)?runPrep():renderPrep()}});
@@ -336,7 +350,7 @@ function renderPrep(){
   el.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{const f=document.getElementById('fx-'+c.dataset.f); el.querySelectorAll('.fx.hit').forEach(z=>z.classList.remove('hit')); f.classList.add('hit'); f.scrollIntoView({block:'center'})});
   const on=(id,fn)=>{const e=document.getElementById(id); if(e) e.onclick=fn};
   on('prun',runPrep); on('pai',askAI); on('pprint',()=>window.print());
-  on('pcopy',async e=>{const t='RAISE FIRST\n'+b.first.map((x,i)=>(i+1)+'. '+x.say).join('\n')+'\n\nIN THEIR FAVOUR\n'+b.good.show.map((x,i)=>(i+1)+'. '+x.say).join('\n')+(b.good.none.length?'\nNothing stood out in favour of '+b.good.none.join(', ')+' in what was checked.':'')+'\n\nTHEY MAY ASK\n'+b.asks.map(x=>'Q: '+x.q+'\nA: '+x.a).join('\n\n')+'\n\nCHECK BEFORE YOU DIAL\n'+[...el.querySelectorAll('.bl li')].map(l=>'- '+l.textContent).join('\n')+'\n\nTalking points for a conversation, not a recommendation to buy or sell.';
+  on('pcopy',async e=>{const mx=mixOf(P.items), t='INTERNAL NOTES, NOT FOR FORWARDING\n\nTHE WHOLE PICTURE\n'+mx.say+(mx.left.length?' Not counted: '+mx.left.join(', ')+'.':'')+'\n\nRAISE FIRST\n'+b.first.map((x,i)=>(i+1)+'. '+x.say).join('\n')+'\n\nIN THEIR FAVOUR\n'+b.good.show.map((x,i)=>(i+1)+'. '+x.say).join('\n')+(b.good.none.length?'\nNothing stood out in favour of '+b.good.none.join(', ')+' in what was checked.':'')+'\n\nTHEY MAY ASK\n'+b.asks.map(x=>'Q: '+x.q+'\nA: '+x.a).join('\n\n')+'\n\nCHECK BEFORE YOU DIAL\n'+[...el.querySelectorAll('.bl li')].map(l=>'- '+l.textContent).join('\n')+'\n\nTalking points for a conversation, not a recommendation to buy or sell. Past performance may or may not be sustained.';
     try{await navigator.clipboard.writeText(t); e.target.textContent='Copied'}catch(_){e.target.textContent='Copy blocked by browser'}});
 }
 

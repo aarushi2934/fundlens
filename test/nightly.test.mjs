@@ -10,6 +10,9 @@ test('house research reaches every fund of the house',()=>{
   const U=E.build(['Aditya Birla Sun Life Gilt Fund - Direct Plan - Growth','Parag Parikh Liquid Fund - Direct Plan - Growth'].map((n,i)=>({schemeCode:i+1,schemeName:n})));
   assert.ok(U.every(u=>u.amcDossier));
 });
+test('a three-year loss on a single date is never missed',()=>{
+  const m=E.computeMetrics(rows(3000,i=>i===2500?60:100+i/50)); assert.ok(m.roll3.min<0); assert.ok(m.roll3.neg>0);
+});
 test('the trimmed list keeps growth plans and honest totals',()=>{
   const t=trim([{schemeCode:1,schemeName:'A Direct Growth'},{schemeCode:2,schemeName:'A Direct IDCW'},{schemeCode:3,schemeName:'A Regular Growth'}]);
   assert.equal(t.total,3); assert.equal(t.direct,2); assert.equal(t.rows.length,2);
