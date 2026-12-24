@@ -55,18 +55,22 @@ export function append(p,day,v){const gap=day-lastDay(p); if(gap<=0||!(v>0)) ret
 export function parseAmfi(t){const m=new Map(); for(const l of t.split('\n')){const c=l.trim().split(';'); if(c.length>=6&&/^\d+$/.test(c[0])&&+c.at(-2)>0) m.set(+c[0],[dayNo(c.at(-1)),+c.at(-2)])} return m}
 async function histories(U){
   fs.mkdirSync(new URL('nav/',data),{recursive:true});
-  const out=new Map(), turn=Math.floor(Date.now()/DAY)%7; let amfi=new Map(), bad=0;
+  const out=new Map(), turn=Math.floor(Date.now()/DAY)%7; let amfi=new Map(), bad=0; const again=[];
   try{const r=await fetch(process.env.AMFI||'https://portal.amfiindia.com/spages/NAVAll.txt',{signal:AbortSignal.timeout(60000)}); if(r.ok) amfi=parseAmfi(await r.text())}catch(e){console.warn('AMFI daily file:',e.message)}
   console.log('AMFI prices',amfi.size);
   await pool(U,async u=>{
     const f='nav/'+u.code+'.json'; let p=read(f), today=amfi.get(+u.code);
     const dead=p&&!today&&amfi.size>0&&Date.now()/DAY-lastDay(p)>90;      /* wound up: nothing new will come */
     if(!p||(!dead&&(u.code%7===turn||!today))){
-      try{const n=pack((await get('/mf/'+u.code,3)).data||[]); if(n&&(!p||lastDay(n)>=lastDay(p))){p=n; save(f,p)}}catch{bad++}
+      try{const n=pack((await get('/mf/'+u.code,3)).data||[]); if(n&&(!p||lastDay(n)>=lastDay(p))){p=n; save(f,p)}}catch{bad++; again.push(u)}
     }
     if(p){if(today&&append(p,today[0],today[1])) save(f,p); out.set(u.code,p)}
   },6);
-  if(bad) console.warn('histories not refreshed',bad);
+  /* a second, slower try for anything still missing, researched funds first */
+  const miss=again.filter(u=>!out.has(u.code)).sort((x,y)=>!!y.dossier?.flags-!!x.dossier?.flags); let rescued=0;
+  if(miss.length<U.length*.5) await pool(miss,async u=>{try{const n=pack((await get('/mf/'+u.code,3)).data||[]); if(n){save('nav/'+u.code+'.json',n); out.set(u.code,n); rescued++}}catch{}},2);
+  if(bad) console.warn('histories not refreshed at first',bad,'rescued',rescued);
+  for(const u of U) if(u.dossier?.flags&&!out.has(u.code)) console.warn('::warning::No prices for a researched fund: '+u.n);
   return out;
 }
 async function main(){
@@ -87,6 +91,9 @@ async function main(){
     watch.last[u.code]={t:m.latest.t,v:m.latest.v,mdd:m.mdd,stale:(Date.now()-m.latest.t)/DAY>60};
   }
   const w={deepest:0,stale:1,move:2,low:3}; day.events.sort((a,b)=>w[a.kind]-w[b.kind]);
+  /* a second run on the same day adds to that day, it does not wipe what was found */
+  const same=watch.days[0]&&watch.days[0].ran.slice(0,10)===day.ran.slice(0,10)?watch.days.shift():null;
+  if(same){day.events=[...day.events,...same.events]; if(same.first) day.first=true}
   if(day.checked){watch.days=[day,...watch.days].slice(0,30); save('watch.json',watch)}
   console.log('checked',day.checked,'events',day.events.length);
 

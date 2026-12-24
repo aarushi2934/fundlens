@@ -31,3 +31,12 @@ test('the AMFI daily file is read',()=>{
   const m=parseAmfi('Scheme Code;ISIN;ISIN;Name;Net Asset Value;Date\r\n\r\nAxis Mutual Fund\r\n120503;INF1;-;Axis X - Direct;101.25;23-Dec-2026\r\n5;a;b;c;N.A.;23-Dec-2026\r\n');
   assert.equal(m.size,1); assert.deepEqual(m.get(120503),[Date.UTC(2026,11,23)/DAY,101.25]);
 });
+test('research sits on the exact fund, never on a lookalike',()=>{
+  const U=E.build([[120186,'ICICI Prudential US Bluechip Equity Fund - Direct Plan - Growth'],[120586,'ICICI Prudential Large Cap Fund (erstwhile Bluechip Fund) - Direct Plan - Growth'],
+    [136464,'HDFC Retirement Fund - Hybrid-Equity Plan - Direct Plan - Growth Option'],[147704,'Motilal Oswal Large and Midcap Fund - Direct Plan - Growth']].map(x=>({schemeCode:x[0],schemeName:x[1]})));
+  const by=c=>U.find(u=>u.code===c);
+  assert.equal(by(120186).dossier,undefined); assert.equal(by(120186).cat,'International');
+  assert.equal(by(120586).dossier.n,'ICICI Prudential Bluechip Fund');
+  assert.equal(by(136464).dossier,undefined); assert.equal(by(147704).dossier,undefined);
+  assert.equal(by(127042).dossier.n,'Motilal Oswal Midcap Fund');
+});

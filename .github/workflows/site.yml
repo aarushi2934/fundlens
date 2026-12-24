@@ -20,7 +20,6 @@ jobs:
         uses: actions/cache/restore@v4
         with: { path: site/data/nav, key: 'nav-${{ github.run_id }}', restore-keys: nav- }
       - name: Refresh the data
-        if: github.event_name != 'push' || steps.nav.outputs.cache-matched-key == ''
         id: refresh
         run: node scripts/nightly.mjs
       - name: Keep the price histories for next time

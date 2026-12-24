@@ -1141,6 +1141,22 @@ function cleanName(s){
    they are excluded by name and the funnel is published on the data page. */
 const CLOSED_ENDED=/fixed maturity|\bfmp\b|interval fund|interval plan|capital protection|dual advantage|fixed term|fixed horizon|maturity plan|\bseries\b|\b\d{2,5}\s*days?\b|\bplan\s+[a-z]\b|fixed tenure/;
 let FUNNEL={total:0,direct:0,growth:0,income:0,closed:0,dup:0,kept:0};
+/* scheme code -> [research entry, name to use when the feed's own name omits the plan] */
+const PINS={122639:['Parag Parikh Flexi Cap Fund'],118955:['HDFC Flexi Cap Fund'],120465:['Axis Large Cap Fund'],
+ 120586:['ICICI Prudential Bluechip Fund'],118989:['HDFC Mid Cap Fund'],118668:['Nippon India Growth Fund'],
+ 119775:['Kotak Midcap Fund'],127042:['Motilal Oswal Midcap Fund','Motilal Oswal Midcap Fund'],119716:['SBI Magnum Midcap Fund'],
+ 125497:['SBI Small Cap Fund'],130503:['HDFC Small Cap Fund'],120828:['Quant Small Cap Fund'],119212:['DSP Small Cap Fund'],
+ 145206:['Tata Small Cap Fund'],118950:['HDFC Focused Fund'],120323:['ICICI Prudential Value Discovery Fund'],
+ 119060:['HDFC ELSS Tax Saver Fund'],120377:['ICICI Prudential Balanced Advantage Fund'],118565:['Franklin India Short Term Income Plan'],
+ 120711:['ICICI Prudential Credit Risk Fund'],145552:['Motilal Oswal Nasdaq 100 FOF','Motilal Oswal Nasdaq 100 Fund of Fund'],
+ 120594:['ICICI Prudential Technology Fund'],120620:['ICICI Prudential Nifty 50 Index Fund','ICICI Prudential Nifty 50 Index Fund']};
+/* a fund's name, and any former name given in brackets, reduced to its telling words in order */
+function fullNames(n){
+  const old=(String(n).match(/\((?:erstwhile|formerly(?: known? as)?)\s*([^)]*)\)/i)||[])[1];
+  const c=x=>normalise(String(x).replace(/\(.*?\)/g,' ').replace(/&/g,' and ')).replace(/\b(large|mid|small|multi|flexi)cap\b/g,'$1 cap')
+    .split(' ').filter(t=>t&&!/^(fund|scheme|plan|option|the|allocation)$/.test(t)).join(' ');
+  return [c(n)].concat(old?[c(old)]:[]);
+}
 function buildUniverse(){
   const seen={}, out=[];
   FUNNEL={total:MASTER.length,direct:0,growth:0,income:0,closed:0,dup:0,kept:0};
@@ -1160,30 +1176,23 @@ function buildUniverse(){
     out.push({code:sc.schemeCode,raw:n,n:disp,key:key,
       amc:inferAMC(disp),cat:inferCat(disp)});
   }
-  /* attach the hand-researched overlay */
+  /* Attach the hand-researched overlay. Everything with written research is tied to
+     its AMFI scheme code, so notes can never land on a similarly named fund. */
+  const byCode={}; for(const u of out) byCode[u.code]=u;
+  const byName={}; for(const fd of FUNDS) byName[fd.n]=fd;
+  const attach=(u,fd)=>{u.dossier=fd; if(fd.cat) u.cat=fd.cat; if(fd.amc) u.amc=fd.amc};
+  for(const code in PINS){
+    const fd=byName[PINS[code][0]], nm=PINS[code][1]; if(!fd) continue;
+    let u=byCode[code];
+    if(!u&&nm){u={code:+code,raw:nm,n:nm,key:normalise(nm),amc:inferAMC(nm),cat:inferCat(nm)}; out.push(u); FUNNEL.kept++}
+    if(u) attach(u,fd);
+  }
+  /* the rest carry a category only, and must match on the whole name */
+  const pinned={}; for(const code in PINS) pinned[PINS[code][0]]=1;
+  const whole={}; for(const u of out) if(!u.dossier) for(const k of fullNames(u.n)) if(!whole[k]) whole[k]=u;
   for(const fd of FUNDS){
-    const toks=normalise(fd.q).split(' ');
-    /* a dossier written for an ACTIVE fund must never land on a passive one:
-       "Motilal Oswal Midcap" otherwise matches "Motilal Oswal Nifty Midcap 150 Index" */
-    const passiveDossier=/index|etf|fof|fund of fund/.test(normalise(fd.q+' '+fd.n));
-    const compatible=u=>passiveDossier||!/ index | etf | fof |nifty|sensex|bse /.test(' '+u.key+' ');
-    let best=null,bl=1e9;
-    for(const u of out){
-      if(!compatible(u)) continue;
-      let ok=true;
-      for(const t of toks) if(u.key.indexOf(t)<0){ok=false;break}
-      if(ok&&u.key.length<bl){bl=u.key.length;best=u}
-    }
-    if(!best&&fd.alt){
-      const at=normalise(fd.alt).split(' ');
-      for(const u of out){
-        if(!compatible(u)) continue;
-        let ok=true;
-        for(const t of at) if(u.key.indexOf(t)<0){ok=false;break}
-        if(ok&&u.key.length<bl){bl=u.key.length;best=u}
-      }
-    }
-    if(best&&!best.dossier){best.dossier=fd; if(fd.cat) best.cat=fd.cat; if(fd.amc) best.amc=fd.amc}
+    if(pinned[fd.n]||fd.flags) continue;
+    const u=whole[fullNames(fd.n)[0]]; if(u&&!u.dossier) attach(u,fd);
   }
   for(const u of out) u.amcDossier=AMCS[u.amc]||null;
   return out;
