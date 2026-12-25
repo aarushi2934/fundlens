@@ -32,6 +32,8 @@ jobs:
           git config user.email 'actions@users.noreply.github.com'
           git add site/data
           git diff --cached --quiet || { git commit -m 'Nightly data'; git pull --rebase -X theirs; git push; }
+      # browsers keep old copies for ten minutes; a new address per update means page and scripts always match
+      - run: sed -i -E "s/(src|href)=\"((prep|research|config)\.(js|css))\"/\1=\"\2?v=${GITHUB_SHA::7}\"/g" site/index.html && grep -c "?v=${GITHUB_SHA::7}" site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
