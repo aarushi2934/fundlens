@@ -187,7 +187,8 @@ async function buildFacts(items,onStep){
         else add({fund:nm,u:u,kind:x<-1?'lag':x>1&&half?'lead':'level',title:(x<0?'Behind':'Ahead of')+' an index fund',text:nm+': '+Math.abs(x).toFixed(1)+' points a year '+(x<0?'behind':'ahead of')+' '+b.u.n+' over three years'+(items[i].reg?', on the regular plan':'')+pair,by:'computed'})}
     }
     if(rk) add({fund:nm,u:u,kind:rk[0]/rk[1]>.75?'weak':rk[0]/rk[1]<=.25?'top':'rank',title:'Category rank',text:nm+': ranked '+rk[0]+' of '+rk[1]+' '+cn(u.cat)+' funds on three-year return'+(items[i].reg?', comparing direct plans':'')+', as of '+fmtDate(Date.parse(RANKS.made))+'.',by:'computed'});
-    if(m.roll3&&m.roll3.min>0&&m.roll3.years>5&&isEquity(u.cat))
+    /* a strength only if the worst stretch beat 5% a year and the fund is not near the bottom of its category today */
+    if(m.roll3&&m.roll3.min>=5&&m.roll3.years>5&&isEquity(u.cat)&&!(rk&&rk[0]/rk[1]>.75))
       add({fund:nm,u:u,kind:'steady',title:'Worst three years so far',text:nm+': its worst three-year stretch '+(since?since.trim():'on record')+' still returned '+m.roll3.min.toFixed(1)+'% a year, checked for every NAV date. That is history, not a floor.',by:'computed'});
     let pk=0; for(const p of m.series) if(p.v>pk) pk=p.v;
     const now=(m.latest.v/pk-1)*100;

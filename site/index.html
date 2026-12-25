@@ -982,7 +982,7 @@ function computedPoints(u,m){
   if(m.roll3){
     if(m.roll3.neg>15) o.push({s:'a',t:m.roll3.neg.toFixed(0)+'% of three-year holding periods lost money',
       b:'Checked for every NAV date in the record. Three years has not been long enough here to reliably avoid a loss.',e:'Rolling three years, every NAV date'});
-    else if(m.roll3.min>0&&m.roll3.years>5) o.push({s:'g',t:'Worst three years so far: '+m.roll3.min.toFixed(1)+'% a year',
+    else if(m.roll3.min>=5&&m.roll3.years>5) o.push({s:'g',t:'Worst three years so far: '+m.roll3.min.toFixed(1)+'% a year',
       b:'Every three-year stretch in this record ended above where it began, checked for every NAV date. That describes the past. It is not a floor.',e:'Rolling three years, every NAV date'});
     if(m.roll3.max-m.roll3.min>35&&eq) o.push({s:'a',t:'When you bought mattered enormously',
       b:'Best three-year stretch returned '+m.roll3.max.toFixed(0)+'% a year, worst '+m.roll3.min.toFixed(0)+'%. Quoting one point-to-point number for this fund is misleading.',e:'Spread of '+(m.roll3.max-m.roll3.min).toFixed(0)+' points'});
@@ -1453,7 +1453,7 @@ function suitability(u,m,ra,pc,cg){
   if(idx) ra=null;
   const saved=window.FL_RANKS&&FL_RANKS.funds[u.code], r3=idx?null:pc?rankOf(pc,u,'r3',true):saved?{rank:saved[0],of:saved[1]}:null, q=quartile(r3);
   /* --- why you would hold it --- */
-  if(m.roll3&&m.roll3.min>0&&m.roll3.years>5)
+  if(m.roll3&&m.roll3.min>=5&&m.roll3.years>5)
     inv.push('Its worst three-year stretch so far still returned '+m.roll3.min.toFixed(1)+'% a year. That is history, not a floor.');
   if(q===1) inv.push('Top-quartile three-year return among the '+r3.of+' funds in its category.');
   if(ra&&ra.downCapture!==undefined&&ra.downCapture<90)
@@ -2142,7 +2142,7 @@ function renderFramework(){
   const el=document.getElementById('detail');
   el.innerHTML='<div class="wrap doc"><h1>How it judges</h1><div class="kicker">the rules, so you can argue with them</div>'+
    '<p class="lede">Every fund is held to the same cut-offs in both directions. If nothing passes, the page says so.</p>'+
-   h2('What counts in its favour')+li(['Ranked in the top quarter of its category on three-year return.','More than one point a year ahead of a matching index fund over three years, and in the top half of its category.','Its worst three-year stretch still made money, on more than eight years of prices.','A sourced finding about its people, process, size or house.'])+
+   h2('What counts in its favour')+li(['Ranked in the top quarter of its category on three-year return.','More than one point a year ahead of a matching index fund over three years, and in the top half of its category.','Its worst three-year stretch still returned at least 5% a year, on more than eight years of prices.','A sourced finding about its people, process, size or house.'])+
    h2('What counts against it')+li(['Ranked in the bottom quarter of its category.','More than one point a year behind a matching index fund over three years.','More than 5% below its own high today.','A sourced finding, such as a manager leaving, a regulator’s order or slow-to-sell holdings.'])+
    h2('What it is compared with')+li(['Large cap funds: a Nifty 50 index fund.','Flexi, multi, focused, value, ELSS and large and mid cap funds: a Nifty 500 index fund.','Mid cap and small cap funds: an index fund for their own segment.','Index funds are never judged on beating an index.'])+
    h2('What the labels mean')+li(['<b>Checked</b> and a date: compared with its source on that day. After 90 days it says it is due a recheck.','<b>Not rechecked recently</b>: it had a source when written, and has not been looked at since.','<b>Our reading</b>: an opinion about the style or the risk, not a sourced fact.'])+
