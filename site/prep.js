@@ -313,19 +313,19 @@ async function askAI(){
 }
 
 /* ---------- screens ---------- */
-const PH='HDFC Flexi Cap Dir Growth 5L\nquant small cap 2L\nsome axis fund';
-const TRY=[['A bit of everything','HDFC Flexi Cap Dir Growth 8L\nAxis Bluechip Reg Growth 5L\nParag Parikh Flexi Cap Dir Growth 6L\nHDFC Gold ETF FoF 2L\nICICI Pru Balanced Advantage Dir Growth 4L'],
+const PH='HDFC Flexi Cap 5L\nQuant Small Cap 2L\nAxis Large Cap Regular 3L';
+const TRY=[['Mixed funds','HDFC Flexi Cap Dir Growth 8L\nAxis Bluechip Reg Growth 5L\nParag Parikh Flexi Cap Dir Growth 6L\nHDFC Gold ETF FoF 2L\nICICI Pru Balanced Advantage Dir Growth 4L'],
  ['All small caps','sbi small cap 4L\nnippon small cap 3L\nquant small cap 3L\ntata small cap 2L'],
- ['Playing it safe','HDFC Corporate Bond Dir Growth 10L\nSBI Liquid Dir Growth 6L\nUTI Nifty 50 Index Dir Growth 4L']];
+ ['Debt and index funds','HDFC Corporate Bond Dir Growth 10L\nSBI Liquid Dir Growth 6L\nUTI Nifty 50 Index Dir Growth 4L']];
 function boxHTML(first){return '<div class="prepbox"><textarea id="ptext" aria-label="What the client holds" placeholder="'+esc(PH)+'">'+esc(PREP.text)+'</textarea>'+
-  '<div class="prow"><button class="pbtn" id="pgo">Prepare the call</button><span class="phint">Leave out names. The list never leaves this browser.</span></div>'+
-  (first?'<div class="try">No list to hand? Try '+TRY.map((t,i)=>'<button data-try="'+i+'">'+t[0].toLowerCase()+'</button>').join(', ').replace(/, (?=[^,]*$)/,' or ')+'.</div>':'')+'</div>'}
+  '<div class="prow"><button class="pbtn" id="pgo">Prepare the call</button><span class="phint">Don’t add the client’s name. Your list is not saved or sent anywhere.</span></div>'+
+  (first?'<div class="try">Just looking? See an example: '+TRY.map((t,i)=>'<button data-try="'+i+'">'+t[0].toLowerCase()+'</button>').join(', ').replace(/, (?=[^,]*$)/,' or ')+'.</div>':'')+'</div>'}
 function wireBox(root){
   const t=root.querySelector('#ptext'), b=root.querySelector('#pgo'); if(!t) return;
   t.oninput=()=>PREP.text=t.value;
   root.querySelectorAll('[data-try]').forEach(x=>x.onclick=()=>{t.value=TRY[+x.dataset.try][1]; b.click()});
   b.onclick=()=>{PREP.text=t.value; if(!t.value.trim()){t.focus();return}
-    PREP.items=readHoldings(t.value); PREP.facts=[]; PREP.brief=PREP.ai=null; PREP.note=readHoldings.left?'Only the first '+MAX+' funds were read. '+readHoldings.left+' more are not in this brief, so run them separately.':''; PREP.msg=PREP.items.length?'':'No fund names found in that. Try one fund per line.'; PREP.state='matched';
+    PREP.items=readHoldings(t.value); PREP.facts=[]; PREP.brief=PREP.ai=null; PREP.note=readHoldings.left?'Only the first '+MAX+' funds were read. '+readHoldings.left+' more are not in this brief, so run them separately.':''; PREP.msg=PREP.items.length?'':'We could not find any funds in that. Type one fund on each line, like “HDFC Flexi Cap 5L”.'; PREP.state='matched';
     view='prep'; selected=null; document.getElementById('q').value=''; activeChip='All'; renderChips(); renderList(); navOff(); document.getElementById('prep').classList.add('on');
     if(PREP.items.length&&PREP.items.every(i=>i.u)) runPrep(); else {renderPrep(); document.getElementById('detail').scrollTop=0}};
 }
@@ -342,7 +342,7 @@ async function runPrep(){
 function citeHTML(ids){return '<div class="cite">'+ids.map(id=>{const f=PREP.facts.find(x=>x.id===id); return f?'<button data-f="'+id+'">'+(ids.length>1?esc(f.title):'See the full note')+'</button>':''}).join('')+'</div>'}
 function holdHTML(it,i){
   return '<div class="hold">'+(it.u?'<div class="hn">'+esc(it.u.n)+(it.reg?' <i>regular</i>':'')+'<small>'+esc(it.raw)+'</small></div>'
-      :'<div class="hn">Which fund is “'+esc(it.raw)+'”?'+(it.opts.length?'':'<small>No match. Edit the text above and try again.</small>')+'</div>'+
+      :'<div class="hn">Which fund did you mean by “'+esc(it.raw)+'”?'+(it.opts.length?'':'<small>We could not find this one. Check the spelling above and try again.</small>')+'</div>'+
        (it.opts.length?'<select data-i="'+i+'" aria-label="Choose the fund"><option value="">Choose the fund</option>'+it.opts.map((u,k)=>'<option value="'+k+'">'+esc(u.n)+'</option>').join('')+'</select>':''))+
     (it.amt?'<div class="ha">'+money(it.amt)+'</div>':it.share?'<div class="ha">'+it.share+'%</div>':'')+
     '<button class="hx" data-x="'+i+'" aria-label="Remove '+esc(it.u?it.u.n:it.raw)+'">Remove</button></div>';
@@ -355,7 +355,7 @@ function renderPrep(){
   let h='<div class="wrap doc sheet"><h1>'+(done?'The call sheet':'Who are you calling next?')+'</h1>'+boxHTML(!P.items.length);
   if(P.items.length){
     const n=P.items.filter(i=>i.u).length, all=n===P.items.length, list='<div class="holds">'+P.items.map(holdHTML).join('')+'</div>';
-    h+=done&&all?'<details class="more read"><summary>'+n+' fund'+(n===1?'':'s')+' read. Check the list</summary><div class="inner">'+list+'</div></details>':'<h2 class="sec">'+(all?'Funds read':(P.items.length-n===1?'One quick question':(P.items.length-n)+' quick questions'))+'</h2>'+list;
+    h+=done&&all?'<details class="more read"><summary>'+n+' fund'+(n===1?'':'s')+' found. Check '+(n===1?'it is':'they are')+' right</summary><div class="inner">'+list+'</div></details>':'<h2 class="sec">'+(all?'Funds found':(P.items.length-n===1?'One quick question':(P.items.length-n)+' quick questions'))+'</h2>'+list;
     if(P.state==='matched'&&n) h+='<div class="prow"><button class="pbtn" id="prun">'+(all?'Prepare the call':'Go ahead with '+n+' fund'+(n===1?'':'s'))+'</button></div>';
   }
   if(P.note) h+='<div class="note warn" role="alert">'+esc(P.note)+'</div>';
@@ -372,7 +372,7 @@ function renderPrep(){
       (function(){const g=P.items.filter(i=>i.u&&i.reg), miss=P.items.filter(i=>i.u&&!i.reg&&/\breg(ular)?\b/i.test(i.raw));
         return (g.length?'<li>'+esc(g.map(i=>i.u.n).join(', '))+': figures are for the regular plan, as written.</li>':'')+
           (miss.length?'<li><b>Regular plan prices are not loaded here for '+esc(miss.map(i=>i.u.n).join(', '))+'.</b> The figures are for the direct plan, so the client earned less.</li>':'')+
-          (g.length+miss.length<P.items.filter(i=>i.u).length?'<li>'+(g.length||miss.length?'The rest are':'Figures are')+' for direct plans. If the client is on a regular plan, write “Reg” after the fund.</li>':'')})()+
+          (g.length+miss.length<P.items.filter(i=>i.u).length?'<li>'+(g.length||miss.length?'The rest are':'Figures are')+' for direct plans. If the client has a regular plan, type “Regular” after that fund’s name.</li>':'')})()+
       
       (noDos.length?'<li>No written research on '+esc(noDos.join(', '))+' yet. Only the numbers were checked.</li>':'')+
       '<li>Ask when they bought, what the money is for and when they need it. That decides exit load, tax and whether any of this matters.</li></ul>'+
@@ -410,7 +410,7 @@ const homeBase=renderHome;
 renderHome=function(){
   const el=document.getElementById('detail');
   if(view==='browse'){homeBase(); el.dataset.v='browse'; return}
-  el.innerHTML='<div class="wrap doc sheet"><h1>Who are you calling next?</h1><p class="lede">Paste their funds the way they sent them. You get what to raise, what is going well, and what they will probably ask.</p>'+boxHTML(true)+watchHTML()+
+  el.innerHTML='<div class="wrap doc sheet"><h1>Who are you calling next?</h1><p class="lede">Type or paste your client’s mutual funds, one on each line. Add the amount if you know it. You’ll get a one-page sheet for the call: what to bring up first, what is going well, and questions they may ask.</p>'+boxHTML(true)+watchHTML()+
     '<p class="phint" style="margin-top:34px">'+UNIVERSE.length.toLocaleString('en-IN')+' funds, '+Object.keys(AMCS).length+' fund houses, one page per call.</p></div>';
   el.scrollTop=0; el.dataset.v='home'; wireBox(el);
 };
