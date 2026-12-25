@@ -115,7 +115,7 @@ function shares(items){
 /* ---------- facts: every sentence here is computed or hand-researched ---------- */
 /* the whole before the parts: what the pasted money is actually in */
 const BUCKET=c=>/^(Liquid|Overnight|Money Market|Ultra Short|Arbitrage)/.test(c)?'cash-like':/^(Commodity)/.test(c)?'gold and silver':/^International/.test(c)?'overseas equity':
-  /^(Aggressive|Balanced|Multi Asset|Conservative|Equity Savings|Retirement|Children)/.test(c)?'hybrid':isDebtCat(c)?'debt':/^(Fund of Funds|ETF|Other|Index — Other)/.test(c)?'not classified':'Indian equity';
+  /^(Aggressive|Balanced|Multi Asset|Conservative|Equity Savings|Retirement|Children|Life Cycle)/.test(c)?'hybrid':isDebtCat(c)?'debt':/^(Fund of Funds|ETF|Other|Index — Other)/.test(c)?'not classified':'Indian equity';
 function mixOf(items){
   const ok=items.filter(i=>i.u), left=items.filter(i=>!i.u); if(!ok.length) return null;
   const sh=shares(ok), by={}, cats={}; ok.forEach((it,i)=>{const w=sh?sh[i]:100/ok.length, k=/gold|silver/i.test(it.u.n)?'gold and silver':BUCKET(it.u.cat); by[k]=(by[k]||0)+w; cats[it.u.cat]=(cats[it.u.cat]||0)+w});
@@ -312,6 +312,68 @@ async function askAI(){
   PREP.state='done'; renderPrep();
 }
 
+/* ---------- what each fund is, in words a client would use ---------- */
+const PLAIN={
+ 'Flexi Cap':'Buys shares of companies of any size. The manager decides the mix.',
+ 'Large Cap':'Buys shares of India’s 100 biggest companies, mostly. Usually steadier than smaller-company funds.',
+ 'Large & Mid Cap':'Splits its money between India’s biggest companies and medium-sized ones.',
+ 'Mid Cap':'Buys shares of medium-sized companies, mostly. More room to grow, and bigger falls than large companies.',
+ 'Small Cap':'Buys shares of smaller companies, mostly. These can rise the most and fall the hardest.',
+ 'Multi Cap':'Always keeps a share of its money in large, medium and small companies.',
+ 'Focused':'Buys no more than 30 companies, so each one matters a lot.',
+ 'Value':'Buys companies whose shares look cheap for what they are worth. It can take years to pay off.',
+ 'Dividend Yield':'Buys companies that pay out more of their profits to shareholders.',
+ 'ELSS':'Buys shares, and can save tax under the old tax regime. Each instalment is locked in for three years.',
+ 'Aggressive Hybrid':'Mostly shares, with some bonds to soften the falls.',
+ 'Conservative Hybrid':'Mostly bonds, with a small part in shares.',
+ 'Balanced Advantage':'Moves between shares and bonds as the market changes. It can still fall when shares fall.',
+ 'Multi Asset':'Spreads money across shares, bonds and usually gold.',
+ 'Equity Savings':'Mixes shares, bonds and low-risk trades. Calmer than a full share fund.',
+ 'Arbitrage':'Earns from small price gaps between two markets. Usually steady, with modest returns.',
+ 'Liquid':'Lends for up to about three months. Often used to park money for a short time.',
+ 'Overnight':'Lends for one day at a time. Among the lowest-risk funds there are, with low returns.',
+ 'Money Market':'Lends for up to a year. Often used for short-term money.',
+ 'Ultra Short':'Lends for a few months. Small ups and downs.',
+ 'Low Duration':'Lends for about six months to a year. Small ups and downs.',
+ 'Short Duration':'Lends for about one to three years. It can dip when interest rates rise.',
+ 'Medium Duration':'Lends for about three to four years. It moves more when interest rates change.',
+ 'Medium to Long Duration':'Lends for about four to seven years. It can fall when interest rates rise.',
+ 'Life Cycle':'Starts mostly in shares and moves towards bonds as the year in its name gets closer.',
+ 'Long Duration':'Lends for many years. It can fall noticeably when interest rates rise.',
+ 'Corporate Bond':'Lends mostly to companies with the highest credit ratings. It can dip when interest rates rise.',
+ 'Banking & PSU':'Lends mostly to banks and government-owned companies.',
+ 'Gilt':'Lends to the government. Very little risk of not being repaid, but it can fall when interest rates rise.',
+ 'Credit Risk':'Lends to companies with lower credit ratings for higher interest. The risk is that some may not repay.',
+ 'Dynamic Bond':'Buys bonds, and the manager changes how long it lends for based on where rates may go.',
+ 'Floater':'Buys bonds whose interest changes with market rates.',
+ 'Target Maturity':'Buys bonds that end on a set date. Holding until then makes the return easier to predict.',
+ 'Debt — Other':'Lends money by buying bonds. The scheme document says how long for and to whom.',
+ 'Debt — Historic Case':'A bond fund that has been wound up. It cannot be bought today.',
+ 'Index — Nifty 50':'Copies the Nifty 50, India’s 50 leading large companies. No manager picks the shares.',
+ 'Index — Large Cap':'Copies an index of India’s largest companies. No manager picks the shares.',
+ 'Index — Next 50':'Copies the Nifty Next 50, the companies just below the Nifty 50. Bumpier than the Nifty 50.',
+ 'Index — Sensex':'Copies the Sensex, 30 of India’s largest companies. No manager picks the shares.',
+ 'Index — Mid Cap':'Copies an index of medium-sized companies. No manager steps in during a fall.',
+ 'Index — Small Cap':'Copies an index of smaller companies. Expect big rises and big falls.',
+ 'Index — Other':'Copies the index in its name. No manager picks what it holds.',
+ 'ETF':'Copies an index, and is bought and sold like a share.',
+ 'Fund of Funds':'Buys other funds instead of buying shares or bonds itself.',
+ 'International':'Invests outside India, so currency changes also affect the return.',
+ 'Commodity':'Invests around commodities such as metals and energy. The scheme document says how.',
+ 'Retirement':'Built for retirement savings, with a lock-in of at least five years or until retirement.',
+ 'Children':'Built for a child’s future, with a lock-in of at least five years or until they turn 18.',
+ 'Equity — Other':'Buys shares. The scheme document says which kind.'};
+const OWN={122639:'It buys when prices look cheap, holds cash when they do not, and owns some foreign shares.',120828:'This one buys and sells often.',127042:'This one makes a few large bets.',145552:'It follows 100 large US-listed companies, many of them in technology.'};
+function plainly(u){
+  const c=u.cat, k=c.split(' — ')[1]; let t=PLAIN[c];
+  if(/\b(gold|silver)\b/i.test(u.n)&&!/mining|miners|income|debt|equity|multi/i.test(u.n)&&/fund of fund|fof|etf|commodity/i.test(u.n+c)) t='Follows the price of '+(/gold/i.test(u.n)?/silver/i.test(u.n)?'gold and silver':'gold':'silver')+', not shares.';
+  else if(c==='ETF'&&/fof|fund of fund/i.test(u.n)) t=PLAIN['Fund of Funds'];
+  else if(c==='Equity — Other'&&!/equity|opportunit|share|stock/i.test(u.n)) t='';
+  else if(!t&&/^Sectoral/.test(c)) t='Puts almost all its money in one industry'+(k?' ('+k.toLowerCase()+')':'')+', so it depends on how that industry does.';
+  else if(!t&&/^Thematic/.test(c)) t='Buys companies that fit one theme'+(k?' ('+(/^[A-Z]{2,}$/.test(k)?k:k.toLowerCase())+')':'')+', so it depends on how that theme does.';
+  return (t||'The scheme document says what this one invests in.')+(OWN[u.code]?' '+OWN[u.code]:'');
+}
+
 /* ---------- screens ---------- */
 const PH='HDFC Flexi Cap 5L\nQuant Small Cap 2L\nAxis Large Cap Regular 3L';
 const TRY=[['Mixed funds','HDFC Flexi Cap Dir Growth 8L\nAxis Bluechip Reg Growth 5L\nParag Parikh Flexi Cap Dir Growth 6L\nHDFC Gold ETF FoF 2L\nICICI Pru Balanced Advantage Dir Growth 4L'],
@@ -367,6 +429,7 @@ function renderPrep(){
       '<section><h2>In their favour</h2>'+(g.show.length?'<ol class="brief">'+g.show.map(sayHTML).join('')+'</ol>':'')+(g.more?'<p class="none">'+g.more+' more in the facts below.</p>':'')+
         (g.none.length?'<p class="none">Nothing stood out for '+esc(g.none.join(', '))+'.</p>':'')+'</section></div>';
     if(b.asks.length) h+='<h2 class="big">They may ask</h2><div class="asks">'+b.asks.map(x=>'<div><div class="qq">“'+esc(x.q)+'”</div><div class="say">'+esc(bare(x))+'</div>'+citeHTML(x.cites)+'</div>').join('')+'</div>';
+    h+='<h2 class="big">What each fund is</h2><dl class="what">'+P.items.filter(i=>i.u).map(i=>'<div><dt>'+esc(i.u.n)+'<small>'+esc(cn(i.u.cat))+'</small></dt><dd>'+esc(plainly(i.u))+'</dd></div>').join('')+'</dl>';
     const noDos=P.items.filter(i=>i.u&&!(i.u.dossier&&i.u.dossier.flags)&&!i.u.amcDossier).map(i=>i.u.n);
     h+='<h2 class="big">Before you dial</h2><ul class="bl">'+(P.facts.some(f=>/^(Not|Due|Our)/.test(f.by))?'<li>Some points below are our reading, or are due a recheck. They say so. Confirm those with the fund house.</li>':'')+
       (function(){const g=P.items.filter(i=>i.u&&i.reg), miss=P.items.filter(i=>i.u&&!i.reg&&/\breg(ular)?\b/i.test(i.raw));
@@ -388,7 +451,7 @@ function renderPrep(){
   el.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{const f=document.getElementById('fx-'+c.dataset.f); el.querySelectorAll('.fx.hit').forEach(z=>z.classList.remove('hit')); f.classList.add('hit'); document.getElementById('factsbox').open=true; f.scrollIntoView({block:'center'})});
   const on=(id,fn)=>{const e=document.getElementById(id); if(e) e.onclick=fn};
   on('prun',runPrep); on('pai',askAI); on('pprint',()=>{document.getElementById('factsbox').open=true; window.print()});
-  on('pcopy',async e=>{const mx=mixOf(P.items), t='INTERNAL NOTES, NOT FOR FORWARDING\n\nTHE WHOLE PICTURE\n'+mx.say+(mx.left.length?' Not counted: '+mx.left.join(', ')+'.':'')+'\n\nRAISE FIRST\n'+b.first.map((x,i)=>(i+1)+'. '+x.say).join('\n')+'\n\nIN THEIR FAVOUR\n'+b.good.show.map((x,i)=>(i+1)+'. '+x.say).join('\n')+(b.good.none.length?'\nNothing stood out in favour of '+b.good.none.join(', ')+' in what was checked.':'')+'\n\nTHEY MAY ASK\n'+b.asks.map(x=>'Q: '+x.q+'\nA: '+x.a).join('\n\n')+'\n\nBEFORE YOU DIAL\n'+[...el.querySelectorAll('.bl li')].map(l=>'- '+l.textContent).join('\n')+'\n\nTalking points for a conversation, not a recommendation to buy or sell. Past performance may or may not be sustained.';
+  on('pcopy',async e=>{const mx=mixOf(P.items), t='INTERNAL NOTES, NOT FOR FORWARDING\n\nTHE WHOLE PICTURE\n'+mx.say+(mx.left.length?' Not counted: '+mx.left.join(', ')+'.':'')+'\n\nRAISE FIRST\n'+b.first.map((x,i)=>(i+1)+'. '+x.say).join('\n')+'\n\nIN THEIR FAVOUR\n'+b.good.show.map((x,i)=>(i+1)+'. '+x.say).join('\n')+(b.good.none.length?'\nNothing stood out in favour of '+b.good.none.join(', ')+' in what was checked.':'')+'\n\nTHEY MAY ASK\n'+b.asks.map(x=>'Q: '+x.q+'\nA: '+x.a).join('\n\n')+'\n\nWHAT EACH FUND IS\n'+P.items.filter(i=>i.u).map(i=>i.u.n+': '+plainly(i.u)).join('\n')+'\n\nBEFORE YOU DIAL\n'+[...el.querySelectorAll('.bl li')].map(l=>'- '+l.textContent).join('\n')+'\n\nTalking points for a conversation, not a recommendation to buy or sell. Past performance may or may not be sustained.';
     try{await navigator.clipboard.writeText(t); e.target.textContent='Copied'}catch(_){e.target.textContent='This browser blocked copying'}});
 }
 
@@ -419,5 +482,5 @@ renderHome=function(){
   const [,rk,w]=await Promise.all([boot(),j('data/ranks.json'),j('data/watch.json')]);
   RANKS=window.FL_RANKS=rk&&rk.funds?rk:null; WATCH=w&&w.days?w:null; render();
 })();
-window.renderPrep=renderPrep; window.CallPrep={state:PREP,read:readHoldings,check:checkAI};
+window.renderPrep=renderPrep; window.CallPrep={plain:plainly,state:PREP,read:readHoldings,check:checkAI};
 })();

@@ -288,7 +288,7 @@ const AMC_MATCH=[
 /* most specific first — the first hit wins */
 const CAT_MATCH=[
  ['ELSS','elss'],['ELSS','tax saver'],['ELSS','long term equity'],
- ['Index — Nifty 50','nifty 50 index'],['Index — Nifty 50','nifty index'],['Index — Sensex','sensex'],
+ ['Index — Next 50','next nifty 50'],['Index — Other','sensex next'],['Index — Nifty 50','nifty 50 index'],['Index — Nifty 50','nifty index'],['Index — Sensex','sensex'],
  ['Index — Next 50','next 50'],['Index — Mid Cap','midcap 150'],['Index — Small Cap','smallcap 250'],
  ['Index — Other','index fund'],['Index — Other',' index '],['ETF','etf'],['Fund of Funds','fof'],
  ['Fund of Funds','fund of fund'],
@@ -297,13 +297,15 @@ const CAT_MATCH=[
  ['Multi Asset','multi asset'],['Aggressive Hybrid','aggressive hybrid'],
  ['Aggressive Hybrid','equity hybrid'],['Aggressive Hybrid','equity & debt'],
  ['Conservative Hybrid','conservative hybrid'],['Conservative Hybrid','hybrid debt'],
- ['Hybrid — Other','hybrid'],['Retirement','retirement'],['Children','children'],
+ ['Hybrid — Other','hybrid'],['Retirement','retirement'],['Children','children'],['Life Cycle','life cycle'],
  ['Liquid','liquid'],['Overnight','overnight'],['Money Market','money market'],
+ /* SEBI renamed the bond categories in February 2026: "term" replaced "duration" */
+ ['Low Duration','ultra short to short'],['Medium to Long Duration','medium to long'],
  ['Ultra Short','ultra short'],['Low Duration','low duration'],['Short Duration','short duration'],
- ['Short Duration','short term'],['Medium Duration','medium duration'],['Long Duration','long duration'],
+ ['Short Duration','short term'],['Medium Duration','medium duration'],['Medium Duration','medium term'],['Long Duration','long duration'],['Long Duration','long term fund '],
  ['Corporate Bond','corporate bond'],['Banking & PSU','banking & psu'],['Banking & PSU','banking and psu'],
  ['Credit Risk','credit risk'],['Gilt','gilt'],['Gilt','g-sec'],['Gilt','government securities'],
- ['Dynamic Bond','dynamic bond'],['Dynamic Bond','all seasons'],['Floater','floater'],
+ ['Dynamic Bond','dynamic bond'],['Dynamic Bond','dynamic term'],['Dynamic Bond','all seasons'],['Floater','floater'],['Floater','floating'],
  ['Target Maturity','target maturity'],['Target Maturity','roll down'],['Debt — Other','bond'],
  ['Debt — Other','income'],['Debt — Other','debt'],['Debt — Other','fmp'],['Debt — Other','fixed maturity'],
  ['Sectoral — Technology','technology'],['Sectoral — Technology','digital'],
@@ -315,9 +317,9 @@ const CAT_MATCH=[
  ['Thematic — Business Cycle','business cycle'],['Thematic — Special Situations','special situation'],
  ['Thematic — MNC','mnc'],['Thematic — Transportation','transport'],['Thematic — Housing','housing'],
  ['Thematic — Quant','quantamental'],['Thematic — ESG','esg'],
- ['International','us '],['International','global'],['International','international'],
+ ['International',' us '],['International','global'],['International','international'],
  ['International','nasdaq'],['International','overseas'],['International','emerging market'],
- ['Commodity','gold'],['Commodity','silver'],['Commodity','commodit'],
+ ['Commodity',' gold '],['Commodity','silver'],['Commodity','commodit'],
  ['Flexi Cap','flexi cap'],['Flexi Cap','flexicap'],
  ['Large & Mid Cap','large & mid'],['Large & Mid Cap','large and mid'],
  ['Large & Mid Cap','emerging bluechip'],['Large & Mid Cap','equity opportunities'],
@@ -343,11 +345,11 @@ function inferCat(name){
 }
 /* strip plan/option noise so the displayed name is readable */
 /* ordinary words the feed writes in capitals */
-const SHOUT=/^(FUNDS?|ADITYA|BIRLA|SUN|LIFE|BAL|BHAVISHYA|YOJNA|PLAN|GROWTH|DEBT|BANDHAN|TERM|CAP|ADVANTAGE|INDEX|INDIA|BANK|BANKS|SHORT|HYBRID|BARODA|PARIBAS|SUNDARAM|GILT|EQUITY|LIQUID|OPPORTUNITIES|LARGE|MID|MULTI|SMALL|ARBITRAGE|CAPITAL|ASSET|ULTRA|CONSERVATIVE|INCOME|CANARA|ROBECO|SAVINGS|SAVER|TAX|LONG|OVERNIGHT|ALLOCATION|BANKING|BOND|BHARAT|PRUDENTIAL|PLUS|GOVERNMENT|SECURITIES|AGGRESSIVE|MIDCAP|FOCUSED|GOLD|SILVER|CREDIT|RISK|FINANCIAL|SERVICES|FLEXI|FLEXICAP|MULTICAP|MICRO|TATA|SENSEX|TOTAL|MARKET|THE|INFRASTRUCTURE|DYNAMIC|MEDIUM|LOW|DURATION|FLOATING|RATE|BALANCED|KOTAK|QUANTUM|QUANT|CORPORATE|HOUSING|MOMENTUM|QUALITY|VALUE|TRANSPORTATION|AND|LOGISTICS|INNOVATION|MANUFACTURING|HEALTHCARE|CONTRA|CONSUMPTION|TECHNOLOGY|AXIS|DIVIDEND|YIELD|NEXT|RETIREMENT|ENERGY|BAJAJ|FINSERV|ETHICAL|PASSIVE|TREASURY|ANGEL|ONE|NAVI|CHILDREN|INVESCO|SHRIRAM|NIFTY|NASDAQ|SPECIAL|BUSINESS|CYCLE)$/;
+const SHOUT=/^(FUNDS?|INTEREST|RATES|ADITYA|BIRLA|SUN|LIFE|BAL|BHAVISHYA|YOJNA|PLAN|GROWTH|DEBT|BANDHAN|TERM|CAP|ADVANTAGE|INDEX|INDIA|BANK|BANKS|SHORT|HYBRID|BARODA|PARIBAS|SUNDARAM|GILT|EQUITY|LIQUID|OPPORTUNITIES|LARGE|MID|MULTI|SMALL|ARBITRAGE|CAPITAL|ASSET|ULTRA|CONSERVATIVE|INCOME|CANARA|ROBECO|SAVINGS|SAVER|TAX|LONG|OVERNIGHT|ALLOCATION|BANKING|BOND|BHARAT|PRUDENTIAL|PLUS|GOVERNMENT|SECURITIES|AGGRESSIVE|MIDCAP|FOCUSED|GOLD|SILVER|CREDIT|RISK|FINANCIAL|SERVICES|FLEXI|FLEXICAP|MULTICAP|MICRO|TATA|SENSEX|TOTAL|MARKET|THE|INFRASTRUCTURE|DYNAMIC|MEDIUM|LOW|DURATION|FLOATING|RATE|BALANCED|KOTAK|QUANTUM|QUANT|CORPORATE|HOUSING|MOMENTUM|QUALITY|VALUE|TRANSPORTATION|AND|LOGISTICS|INNOVATION|MANUFACTURING|HEALTHCARE|CONTRA|CONSUMPTION|TECHNOLOGY|AXIS|DIVIDEND|YIELD|NEXT|RETIREMENT|ENERGY|BAJAJ|FINSERV|ETHICAL|PASSIVE|TREASURY|ANGEL|ONE|NAVI|CHILDREN|INVESCO|SHRIRAM|NIFTY|NASDAQ|SPECIAL|BUSINESS|CYCLE)$/;
 function cleanName(s){
   return s.replace(/\s*[-–—]?\s*(direct|regular)\s*plan.*$/i,'')
           .replace(/\s*[-–—]\s*growth.*$/i,'')
-          .replace(/[\s.]*[-–—]?[\s.]*$/,'').replace(/\s{2,}/g,' ').trim().replace(/\b[A-Z]{3,}\b/g,w=>SHOUT.test(w)?w[0]+w.slice(1).toLowerCase():w);
+          .replace(/[\s.]*[-–—]?[\s.]*$/,'').replace(/\s{2,}/g,' ').trim().replace(/\b[A-Z]{3,}\b/g,w=>SHOUT.test(w)?w[0]+w.slice(1).toLowerCase():w).replace(/\bTO\b/g,'to');
 }
 /* The AMFI feed is an ARCHIVE, not a catalogue of what you can buy today.
    It carries every scheme ever registered, including hundreds of closed-ended
@@ -960,7 +962,7 @@ function pct(v,d){return v===null||v===undefined||!isFinite(v)?'—':v.toFixed(d
 function cls(v){return v===null||!isFinite(v)?'':(v>=0?' pos':' neg')}
 function ordinal(n){const s=['th','st','nd','rd'],v=n%100;return n+(s[(v-20)%10]||s[v]||s[0])}
 function yrs(d){return (d/365.25).toFixed(1)}
-function isEquity(cat){return !/Liquid|Overnight|Ultra Short|Low Duration|Money Market|Short Duration|Corporate Bond|Banking|Gilt|Dynamic Bond|Credit Risk|Arbitrage|Target Maturity|Floater|Debt/.test(cat)}
+function isEquity(cat){return !/Liquid|Overnight|Ultra Short|Low Duration|Money Market|Short Duration|Medium Duration|Long Duration|Corporate Bond|Banking|Gilt|Dynamic Bond|Credit Risk|Arbitrage|Target Maturity|Floater|Debt/.test(cat)}
 
 /* points derived from the numbers — same rules as before, phrased as sentences */
 const sinceY=m=>' since '+new Date(m.series[0].t).getUTCFullYear();
@@ -1072,7 +1074,8 @@ function numbersRead(u,m,pc){
    STATE + LIST
    ============================================================ */
 let activeChip='All', selected=null, compareSet=[], view='home', chartMode='g';
-const cn=c=>String(c).replace(' — ',': ');
+/* shown under the names SEBI has used since February 2026 */
+const cn=c=>({'Ultra Short':'Ultra Short Term','Low Duration':'Ultra Short to Short Term','Short Duration':'Short Term','Medium Duration':'Medium Term','Medium to Long Duration':'Medium to Long Term','Long Duration':'Long Term','Dynamic Bond':'Dynamic Term','Floater':'Floating Rate'})[c]||String(c).replace(' — ',': ');
 const HASGOOD=u=>(u.dossier&&u.dossier.flags||[]).concat(u.amcDossier&&u.amcDossier.flags||[]).some(x=>x.s==='g');
 function sevOf(u){
   const fl=(u.dossier&&u.dossier.flags||[]).concat(u.amcDossier&&u.amcDossier.flags||[]);
@@ -1098,7 +1101,7 @@ function hay(u){
 const CHIPS=['All','Researched','Strengths','Red flags','Flexi Cap','Large Cap','Large & Mid Cap','Mid Cap','Small Cap',
  'Multi Cap','Focused','Value','Dividend Yield','ELSS','Aggressive Hybrid','Balanced Advantage','Multi Asset',
  'Equity Savings','Conservative Hybrid','Arbitrage','Liquid','Overnight','Money Market','Ultra Short',
- 'Low Duration','Short Duration','Corporate Bond','Banking & PSU','Gilt','Credit Risk','Dynamic Bond',
+ 'Low Duration','Short Duration','Medium Duration','Medium to Long Duration','Long Duration','Floater','Life Cycle','Corporate Bond','Banking & PSU','Gilt','Credit Risk','Dynamic Bond',
  'Debt — Other','Target Maturity','Index — Nifty 50','Index — Next 50','Index — Sensex','Index — Mid Cap',
  'Index — Small Cap','Index — Other','ETF','Fund of Funds','International','Commodity','Sectoral','Thematic',
  'Retirement','Children','Equity — Other','Other'];
@@ -1547,6 +1550,8 @@ const CATDESC={
  'Low Duration':'runs a duration of six to twelve months, modest rate sensitivity for money with a short horizon',
  'Short Duration':'runs a duration of one to three years, so a rate move shows up in the NAV but not dramatically',
  'Medium Duration':'runs a duration of three to four years, with real sensitivity to interest rate changes',
+ 'Medium to Long Duration':'runs a duration of four to seven years, so it moves clearly when interest rates change',
+ 'Life Cycle':'starts mostly in equity and moves towards debt as its target year gets closer',
  'Long Duration':'runs a duration above seven years, a direct bet on falling rates, and it falls hard when rates rise',
  'Corporate Bond':'at least 80% in the highest-rated corporate paper, so the main risk is interest rates rather than default',
  'Banking & PSU':'lends mainly to banks, PSUs and public financial institutions, which keeps credit risk low by design',
@@ -1580,7 +1585,7 @@ function catDesc(cat){
 }
 /* the opening sentence, rebuilt as more becomes known */
 function autoLede(u,m,cc){
-  const d=catDesc(cn(u.cat));
+  const d=catDesc(u.cat);
   /* read the category as a person would say it: "a mid cap index fund",
      not "an index mid cap fund" */
   const P=u.cat.split(' — ');
