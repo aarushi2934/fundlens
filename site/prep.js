@@ -75,7 +75,14 @@ const OLD=[['franklin india prima plus','franklin india flexi cap'],['franklin p
 /* Certain only when every telling word matches and the fund has no telling word left
    over. "Nifty 50" never takes "Nifty 500", and "Midcap" never takes "Large and Midcap".
    Anything less certain becomes a question. */
+/* names SEBI retired in February 2026. Statements still carry them, so they are tried when nothing matches as written */
+const RENAMED=[[/\bultra short duration\b/i,'ultra short term'],[/\blow duration\b/i,'ultra short to short term'],[/\bmedium to long duration\b/i,'medium to long term'],[/\bshort duration\b/i,'short term'],[/\bmedium duration\b/i,'medium term'],[/\blong duration\b/i,'long term'],[/\bdynamic bond\b/i,'dynamic term'],[/\bfloat(?:er|ing rate)\b(?! interest)/i,'floating interest rates']];
 function matchOne(line){
+  const m=matchAs(line); if(!m||m.u) return m;
+  const hit=RENAMED.find(([o])=>o.test(line)); if(!hit) return m;
+  const n=matchAs(line.replace(hit[0],hit[1])); if(n&&n.u) m.u=n.u; return m;
+}
+function matchAs(line){
   const a=takeAmount(dropPlan(line)), ph=OLD.reduce((x,[o,n])=>x.replace(o,n),expand(a.rest)), out={raw:line,amt:a.amt,share:a.share,u:null,opts:[]};
   const toks=[...new Set(words(ph))]; if(!toks.length) return null;
   /* pasted exactly as the fund list writes it */
