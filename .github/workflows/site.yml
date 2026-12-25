@@ -9,7 +9,7 @@ jobs:
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.pages.outputs.page_url || steps.again.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,4 +36,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
       - id: pages
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # GitHub sometimes cannot find the files it was just given; a minute later it can
+      - if: steps.pages.outcome == 'failure'
+        run: sleep 60
+      - id: again
+        if: steps.pages.outcome == 'failure'
         uses: actions/deploy-pages@v4
